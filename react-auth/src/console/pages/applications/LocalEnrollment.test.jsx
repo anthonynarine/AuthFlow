@@ -86,6 +86,7 @@ test("first enrollment sends exactly the origins and MFA policy", async () => {
     render(view());
     await screen.findByText("Enrollment: Not set up");
     expect(save()).toBeDisabled();
+    expect(screen.getByText(/Saving needs a sign-in from the last 5 minutes/)).toHaveTextContent("(staff and superuser accounts always need it)");
     fireEvent.change(origins(), { target: { value: "http://localhost:3000\nhttp://127.0.0.1:3000" } });
     fireEvent.change(screen.getByLabelText("Sign-in MFA policy"), { target: { value: "required" } });
     fireEvent.click(save());
@@ -140,6 +141,7 @@ test("reauthentication_required sends the person to sign in again, without retry
     fireEvent.click(save());
     expect(await screen.findByRole("alert")).toHaveTextContent(/Sign in again before changing sign-in settings/);
     expect(screen.getByRole("alert")).toHaveTextContent(/password and authenticator code/);
+    expect(screen.getByRole("alert")).toHaveTextContent("(staff and superuser accounts always need the code)");
     expect(origins()).toHaveValue("http://localhost:3000");
     fireEvent.click(screen.getByRole("button", { name: "Sign in again and return here" }));
     const route = JSON.parse(screen.getByLabelText("Current route").textContent);
@@ -196,7 +198,8 @@ test("403 refusals are explained without echoing unknown server text", async () 
     expect(await screen.findByRole("alert")).toHaveTextContent(/the application must be active/);
     saveHostedEnrollment.mockRejectedValueOnce({ response: { status: 403, data: { detail: "private-detail" } } });
     fireEvent.click(save());
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/Gait refused this action/));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("or if your account is staff or superuser"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/Gait refused this action/);
     expect(screen.getByRole("alert")).not.toHaveTextContent("private-detail");
 });
 

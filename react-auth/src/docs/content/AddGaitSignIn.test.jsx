@@ -181,7 +181,18 @@ describe("app sign-in through the app's server", () => {
     });
 
     test("status fails closed with gait-sdk 0.6.0 until session time limits apply; never skip it", () => {
-        expect(CONFIDENTIAL_SESSION).toContain("except ConfidentialError:");
+        // The behaviour, not just the words: the status function's error
+        // branch returns False ("not confirmed"), and True only follows a
+        // status call that did not raise.
+        const statusFn = CONFIDENTIAL_SESSION.slice(
+            CONFIDENTIAL_SESSION.indexOf("async def is_still_signed_in"),
+            CONFIDENTIAL_SESSION.indexOf("async def person_did_something")
+        );
+        const exceptBranch = statusFn.slice(statusFn.indexOf("except ConfidentialError:"));
+        expect(exceptBranch).toMatch(/^except ConfidentialError:\n\s+return False\b/);
+        expect(exceptBranch).not.toMatch(/return True|\bpass\b|raise/);
+        expect(statusFn).toMatch(/try:\n\s+await gait\.status\(access_token=access_token\)\n\s+return True\n\s+except ConfidentialError:/);
+        expect(statusFn.match(/return True/g)).toHaveLength(1);
         expect(CONFIDENTIAL_SESSION).toMatch(/never skip this check/);
         renderDoc("add-gait-sign-in");
         const callout = within(section("Status and activity reporting")).getByRole("complementary", { name: "Status needs Gait's session time limits" });

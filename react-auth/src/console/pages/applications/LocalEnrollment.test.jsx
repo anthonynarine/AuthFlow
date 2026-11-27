@@ -157,6 +157,36 @@ test("a server refusal of the origins is shown", async () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid local origins.");
 });
 
+test.each([
+    ["a bare list", ["unknown-server-text-1"]],
+    ["a detail", { detail: "unknown-server-text-1" }],
+    ["a field error", { origins: ["unknown-server-text-1"] }],
+    ["a known text mixed with an unknown one", ["Invalid local origins.", "unknown-server-text-1"]],
+])("denial: unknown 400 text in %s is never shown", async (_, data) => {
+    saveHostedEnrollment.mockRejectedValue({ response: { status: 400, data } });
+    render(view());
+    await screen.findByText("Enrollment: Not set up");
+    fireEvent.change(origins(), { target: { value: "http://localhost:3000" } });
+    fireEvent.click(save());
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Gait refused these values. Check them and try again. No change is confirmed.");
+    expect(document.body.textContent).not.toContain("unknown-server-text-1");
+});
+
+test("a known 400 field text on the public registration is shown; an unknown one is not", async () => {
+    fetchLoginRegistration.mockResolvedValue({ status: "unconfigured" });
+    saveLoginRegistration.mockRejectedValueOnce({ response: { status: 400, data: { login_origin: ["Origin unavailable."] } } });
+    render(view({ ...props, application: { ...application, environment: "production" } }));
+    fireEvent.change(await screen.findByLabelText("Backend URL"), { target: { value: "https://api.example.test" } });
+    fireEvent.change(screen.getByLabelText("Frontend login origin"), { target: { value: "https://app.example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save pending registration" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Origin unavailable.");
+    saveLoginRegistration.mockRejectedValueOnce({ response: { status: 400, data: { login_origin: ["unknown-server-text-2"] } } });
+    fireEvent.click(screen.getByRole("button", { name: "Save pending registration" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Gait refused these values"));
+    expect(document.body.textContent).not.toContain("unknown-server-text-2");
+});
+
 test("403 refusals are explained without echoing unknown server text", async () => {
     saveHostedEnrollment.mockRejectedValueOnce({ response: { status: 403, data: { detail: "Active application required." } } });
     render(view());

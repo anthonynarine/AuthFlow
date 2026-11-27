@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { DocLink, DocSection, StatusBadge } from "../components/DocPrimitives";
 
 // Words match the Account page and sign-in screens. Turning it off and making
-// new codes always ask for the password and a code (H6); changing the password
+// new codes always ask for the password and a code; changing the password
 // and starting setup only ask when your sign-in isn't recent. Deliberately not
 // claimed: a staff recovery service, or anything about how the app's secret is
 // stored.

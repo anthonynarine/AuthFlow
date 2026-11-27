@@ -2,7 +2,7 @@
  * Gait documentation — the list of pages.
  *
  * Gait is my internal security system, not offered to other companies
- * (GAIT-13). In production today it protects itself; Lumen is in development
+ * (an owner decision). In production today it protects itself; Lumen is in development
  * (it signs in through Gait; its check reporting is built, not yet running). Write in the first person ("I",
  * "my apps") and use Lumen as the example app.
  *

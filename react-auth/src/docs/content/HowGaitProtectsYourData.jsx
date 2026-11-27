@@ -3,8 +3,8 @@ import { DocLink, DocSection } from "../components/DocPrimitives";
 
 // Only what the code does today, for every workspace. Deliberately no numbers
 // (limits and lifetimes can change) and no claims beyond the listed items:
-// e.g. not "every secret is hashed". SEC1 (live, v135): the two-step secret is
-// encrypted in the database, and HTTPS is enforced on the website and API
+// e.g. not "every secret is hashed". Live in production since 2026-09-28: the
+// two-step secret is encrypted in the database, and HTTPS is enforced on the website and API
 // (redirect plus HSTS). No key-management specifics, no HSTS duration, and no
 // compliance names.
 

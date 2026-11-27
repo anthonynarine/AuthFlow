@@ -14,8 +14,8 @@ export function isReauthenticationRequired(error) {
     return error?.response?.status === 403 && (error.response?.data?.code === "reauthentication_required" || error.response?.data?.detail === "reauthentication_required");
 }
 
-export const REAUTH_MESSAGE = "Sign in again before changing sign-in settings: with your password if your account has no two-step verification, or your password and authenticator code if it does. Gait accepts a sign-in from the last 5 minutes. Return to this application and choose the action again. Gait has not retried it automatically.";
-export const FRESH_PROOF_REFUSAL = "Gait refused this action. Check that you are an Owner or Admin who signed in within the last 5 minutes (with your authenticator code if two-step verification is on), then try again. No change is confirmed.";
+export const REAUTH_MESSAGE = "Sign in again before changing sign-in settings: with your password if your account has no two-step verification, or your password and authenticator code if it does (staff and superuser accounts always need the code). Gait accepts a sign-in from the last 5 minutes. Return to this application and choose the action again. Gait has not retried it automatically.";
+export const FRESH_PROOF_REFUSAL = "Gait refused this action. Check that you are an Owner or Admin who signed in within the last 5 minutes (with your authenticator code if two-step verification is on, or if your account is staff or superuser), then try again. No change is confirmed.";
 
 // Gait's fixed refusal texts that are safe and useful to explain. Anything
 // else gets the generic refusal; server text is never echoed.

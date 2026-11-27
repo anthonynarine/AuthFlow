@@ -75,7 +75,7 @@ function LocalEnrollmentSettings({ data, application, pending, onSave, feedback,
                 <p><strong>Saving signs everyone out of this application.</strong> Any change to the origins or the MFA policy ends every session signed in through this enrollment and cancels unfinished two-step sign-ins. Everyone, including your testers, signs in again.</p>
                 <label className="gc-checkbox"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={pending} /> <span>I understand saving signs out everyone signed in through this application.</span></label>
             </div> : null}
-            <p className="gc-muted">Saving needs a sign-in from the last 5 minutes: your password, plus your authenticator code if two-step verification is on.</p>
+            <p className="gc-muted">Saving needs a sign-in from the last 5 minutes: your password, plus your authenticator code if two-step verification is on (staff and superuser accounts always need it).</p>
             <div className="gc-login-actions"><button type="submit" className="gc-button gc-button--primary" disabled={!canSave}>Save local enrollment</button></div>
         </form> : null}
         <RegistrationActionFeedback action="local" feedback={feedback} onSignIn={onSignIn} />

@@ -180,6 +180,22 @@ describe("app sign-in through the app's server", () => {
         expect(activity).toHaveTextContent(/a stale one is refused/);
     });
 
+    test("status fails closed with gait-sdk 0.6.0 until session time limits apply; never skip it", () => {
+        expect(CONFIDENTIAL_SESSION).toContain("except ConfidentialError:");
+        expect(CONFIDENTIAL_SESSION).toMatch(/never skip this check/);
+        renderDoc("add-gait-sign-in");
+        const callout = within(section("Status and activity reporting")).getByRole("complementary", { name: "Status needs Gait's session time limits" });
+        expect(callout).toHaveTextContent(/gait-sdk 0\.6\.0, status and activity work only while Gait's session time limits apply/);
+        expect(callout).toHaveTextContent(/fails closed/);
+        expect(callout).toHaveTextContent(/Never skip the live check/);
+    });
+
+    test("names the Origin header among the refused browser headers, and staff always need the code", () => {
+        renderDoc("add-gait-sign-in");
+        expect(section("Sign in through the app's server")).toHaveTextContent(/Cookie, Authorization or Origin header/);
+        expect(section("Register the app's sign-in")).toHaveTextContent(/Staff and superuser accounts always need the code/);
+    });
+
     test("refresh replay ends that one session, not every session", () => {
         renderDoc("add-gait-sign-in");
         expect(section("Stay signed in, and sign out")).toHaveTextContent(/ends that session/);

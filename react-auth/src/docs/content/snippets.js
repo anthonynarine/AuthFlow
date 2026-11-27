@@ -115,8 +115,16 @@ async def sign_in(email, password, ask_for_code):
     identity = verifier.verify(result["access_token"])  # always verify
     return identity, result  # keep both tokens on the server`;
 
-export const CONFIDENTIAL_SESSION = `async def is_still_signed_in(access_token):
-    return await gait.status(access_token=access_token)  # live check; refused once ended
+export const CONFIDENTIAL_SESSION = `from gait_sdk.confidential import ConfidentialError
+
+async def is_still_signed_in(access_token):
+    # Live check. With gait-sdk 0.6.0 it raises until Gait's session time
+    # limits apply to the session: treat any error as "not confirmed".
+    try:
+        await gait.status(access_token=access_token)
+        return True
+    except ConfidentialError:
+        return False  # refuse the sensitive action; never skip this check
 
 async def person_did_something(access_token, generation):
     # Only for a real action by the person, never for polling or refreshing.

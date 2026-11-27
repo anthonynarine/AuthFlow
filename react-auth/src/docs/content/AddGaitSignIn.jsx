@@ -119,7 +119,8 @@ export default function AddGaitSignIn() {
                     <li>
                         Every change needs a <strong>fresh sign-in</strong> to the console, from the last 5 minutes:
                         your password if your account has no two-step verification, or your password and authenticator
-                        code if it does. Otherwise Gait asks you to sign in again, and nothing changes.
+                        code if it does. Staff and superuser accounts always need the code. Otherwise Gait asks you to
+                        sign in again, and nothing changes.
                     </li>
                     <li>
                         <strong>Any change signs everyone out of that application.</strong> Changing its addresses or
@@ -180,7 +181,8 @@ export default function AddGaitSignIn() {
                     </li>
                     <li>
                         <strong>Build every call on the server.</strong> Don't pass the browser's own request through to
-                        Gait: Gait refuses a sign-in call that carries the browser's cookies or sign-in headers.
+                        Gait: Gait refuses a sign-in call that carries a <code>Cookie</code>,{" "}
+                        <code>Authorization</code> or <code>Origin</code> header.
                     </li>
                 </ul>
                 <Callout kind="warning" title="One answer for every refusal">
@@ -194,8 +196,14 @@ export default function AddGaitSignIn() {
                 <p>
                     A session can end before its tokens do: after a sign-out, a change to the registration, or a time
                     limit. Ask Gait for the session's <strong>status</strong> before anything sensitive; it says
-                    whether the person is still signed in and, where time limits apply, when the session ends.
+                    whether the person is still signed in and when the session ends.
                 </p>
+                <Callout kind="warning" title="Status needs Gait's session time limits">
+                    With gait-sdk 0.6.0, status and activity work only while Gait's session time limits apply to the
+                    session. Until they are on, gait-sdk raises an error instead of an answer: it fails closed rather
+                    than report a session it can't vouch for. Treat that error as "not confirmed" and refuse the
+                    sensitive action. Never skip the live check.
+                </Callout>
                 <p>
                     Where Gait has session time limits on, the app's server reports <strong>activity</strong> when the
                     person really does something, so they aren't signed out while working. Each report carries the
@@ -399,8 +407,8 @@ export default function AddGaitSignIn() {
                     </li>
                     <li>
                         <strong>The console asks you to sign in again when you change sign-in settings:</strong> your
-                        console sign-in is older than 5 minutes, or your account has two-step verification and you
-                        signed in without the code.
+                        console sign-in is older than 5 minutes, or your account has two-step verification (or is a
+                        staff or superuser account) and you signed in without the code.
                     </li>
                 </ul>
             </DocSection>

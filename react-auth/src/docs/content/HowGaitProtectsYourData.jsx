@@ -54,7 +54,11 @@ export default function HowGaitProtectsYourData() {
                         A key stops working at once when it's revoked, when its application is suspended or retired,
                         or when its workspace is suspended.
                     </li>
-                    <li>A key can only report checks. It can't sign in, invite anyone or read anything.</li>
+                    <li>
+                        A key works only for its own application. It reports checks and, where app sign-in or activity
+                        reporting is on, identifies the app's server when it signs a person in or reports their
+                        activity. It can't sign in as a person, invite anyone or read anything.
+                    </li>
                 </ul>
             </DocSection>
 

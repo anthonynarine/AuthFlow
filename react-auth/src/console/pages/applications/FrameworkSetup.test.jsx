@@ -22,11 +22,11 @@ async function issueKey() {
 test("framework choice changes complete setup without issuing again or embedding the secret", async () => {
     const { issue } = setup();
     await issueKey();
-    expect(screen.getByText('pip install "gait-sdk[django]==0.5.4"')).toBeInTheDocument();
+    expect(screen.getByText('pip install "gait-sdk[django]==0.6.0"')).toBeInTheDocument();
     expect(screen.getByText(/from decouple import config/)).toBeInTheDocument();
     expect(screen.getByText(/EXPECTED_WORKSPACE = "moneta-org"/)).toHaveTextContent('EXPECTED_ENVIRONMENT = "production"');
     fireEvent.click(screen.getByRole("button", { name: "FastAPI" }));
-    expect(screen.getByText('pip install "gait-sdk[fastapi]==0.5.4"')).toBeInTheDocument();
+    expect(screen.getByText('pip install "gait-sdk[fastapi]==0.6.0"')).toBeInTheDocument();
     expect(screen.getByText(/process working directory/)).toBeInTheDocument();
     expect(screen.queryByText(/from decouple import config/)).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Backend setup" })).not.toHaveTextContent(secret);

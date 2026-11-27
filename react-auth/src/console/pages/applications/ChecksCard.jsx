@@ -221,7 +221,8 @@ export function ChecksCard({ checks, orgSlug, environment }) {
         body = (
             <EmptyState title="No checks reported yet">
                 <p className="gc-card-text">
-                    Run the built-in checks from your application with gait-sdk; each run reports its results here.
+                    The built-in check command is not in a released gait-sdk yet: version 0.6.0 does not include it.
+                    Once it is released, each run from your application reports its results here, with these commands:
                 </p>
                 <SetupSnippet />
                 <p className="gc-card-text gc-muted">

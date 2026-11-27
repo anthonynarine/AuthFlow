@@ -38,7 +38,7 @@ const WHAT_IT_DOES = [
     ],
     [
         "Lumen signs in through Gait",
-        "Lumen, my clinical app, is in development. It signs in through Gait with gait-sdk.",
+        "Lumen, my clinical app, is in development. Its server signs people in through Gait with gait-sdk's server-side sign-in client.",
         ["lumenSignIn"],
     ],
     [
@@ -84,7 +84,7 @@ export default function WhatGaitIs() {
                 <ul>
                     <li>
                         <strong>Lumen</strong>, a clinical app. Gait was first built to secure it. Lumen is in
-                        development, not in production. It signs in through Gait with gait-sdk{" "}
+                        development, not in production. Its server signs people in through Gait with gait-sdk{" "}
                         <StatusBadge feature="lumenSignIn" />; its security-check reporting is built but not yet
                         running <StatusBadge feature="lumenChecks" />.
                     </li>
@@ -111,8 +111,9 @@ export default function WhatGaitIs() {
                         they sign in with Gait, Gait only answers "who is this?"; the app decides what they can do.
                     </li>
                     <li>
-                        <strong>Not a remote control for my apps.</strong> A connection key can only report security
-                        checks. Gait never changes an app's code, servers or data.
+                        <strong>Not a remote control for my apps.</strong> A connection key only lets an app's server
+                        call Gait: to report security checks and, where app sign-in is on, to sign its own users in.
+                        Gait never changes an app's code, servers or data.
                     </li>
                 </ul>
             </DocSection>

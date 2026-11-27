@@ -18,7 +18,7 @@ export const GLOSSARY = [
     ],
     [
         "Connection key",
-        "The secret an application uses to prove to Gait which application it is. Shown once; Gait stores only a fingerprint of it. It can report security checks and nothing else.",
+        "The secret an application's server uses to prove to Gait which application it is. Shown once; Gait stores only a fingerprint of it. It reports security checks and, where app sign-in is on, identifies the server when it signs a person in. It never signs anyone in on its own.",
         "applications-and-connection-keys",
     ],
     ["Console", "The Gait web app where I (and anyone I invite) work.", "getting-started"],
@@ -49,7 +49,7 @@ export const GLOSSARY = [
     ],
     [
         "gait-sdk",
-        "Gait's Python package for reporting security checks and, for early-access sign-in, verifying users.",
+        "Gait's Python package for reporting security checks, verifying users and, from an app's server, signing them in.",
         "connecting-your-software",
     ],
     ["Gait-verified", "Evidence Gait produced or confirmed itself, as opposed to self-reported.", "how-it-works"],
@@ -64,9 +64,19 @@ export const GLOSSARY = [
         "isolation",
     ],
     [
+        "Local enrollment",
+        "A local application's sign-in registration while you develop: 1 to 10 addresses such as http://localhost:3000, with no proof file.",
+        "add-gait-sign-in#register-your-apps-sign-in",
+    ],
+    [
         "Member",
         "A workspace role that can see the workspace's applications and findings but can't change them.",
         "teams-roles-and-invites",
+    ],
+    [
+        "MFA policy",
+        "An application's rule for two-step verification at sign-in: Optional (the default) or Required. People who have it on are always asked for their code.",
+        "add-gait-sign-in#application-mfa-policy",
     ],
     [
         "Owner",
@@ -80,6 +90,11 @@ export const GLOSSARY = [
     ],
     ["Security check", "A test an application runs on itself and reports as PASS or FAIL.", "connecting-your-software"],
     ["Self-reported", "Evidence an application reported about itself.", "how-it-works"],
+    [
+        "Sign-in registration",
+        "What lets an application sign people in through its server: where they sign in, the application's own token audience and its MFA policy.",
+        "add-gait-sign-in#register-your-apps-sign-in",
+    ],
     [
         "Site / facility",
         "A way an app may split one of its organizations into locations. It's the app's concept; Gait doesn't enforce it.",

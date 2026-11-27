@@ -57,7 +57,7 @@ const BOUNDARIES = `flowchart LR
     classDef no fill:${DIAGRAM.fillRed},stroke:${DIAGRAM.red},color:${DIAGRAM.text}
 
     K["Connection key"] --> Y1["Report checks for its own application"]:::ok
-    K --x N1["Sign in"]:::no
+    K --x N1["Sign in as a person"]:::no
     K --x N2["Invite anyone"]:::no
     K --x N3["See other applications or workspaces"]:::no
 
@@ -228,10 +228,10 @@ export default function PeopleAndApplications() {
             <DocSection id="boundaries-that-always-hold" title="Boundaries that always hold">
                 <Diagram
                     source={BOUNDARIES}
-                    description="A connection key can report checks for its own application, and cannot sign in, invite anyone, or see other applications or workspaces. A Member can see their own workspace, and cannot see another workspace or manage applications, keys or people."
+                    description="A connection key can report checks for its own application, and cannot sign in as a person, invite anyone, or see other applications or workspaces. A Member can see their own workspace, and cannot see another workspace or manage applications, keys or people."
                 />
                 <ol>
-                    <li><strong>A key is never a person.</strong> Keys can't sign in, invite, or hold a role.</li>
+                    <li><strong>A key is never a person.</strong> Keys can't sign in as a person, invite, or hold a role. Where app sign-in is on, an app's server sends its key along with a person's own password, so Gait knows which application is asking.</li>
                     <li>
                         <strong>A role never crosses workspaces.</strong> Being Owner of one workspace means nothing in
                         another. Links to another workspace's pages behave as if they don't exist.

@@ -120,7 +120,7 @@ export const DOC_GROUPS = [
             {
                 slug: "add-gait-sign-in",
                 title: "Add Gait sign-in to an app",
-                summary: "How an app's users sign in with Gait (Lumen's do, in development): the app's server signs them in, gait-sdk checks each request.",
+                summary: "How an app's users sign in with Gait (Lumen's do, in development): the app's server signs them in with gait-sdk, under the application's sign-in registration and MFA policy.",
             },
             {
                 slug: "gait-sdk",

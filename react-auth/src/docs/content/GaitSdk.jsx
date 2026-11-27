@@ -21,11 +21,12 @@ export default function GaitSdk() {
             <p className="doc-lede">
                 gait-sdk is Gait's Python package for Django REST Framework and FastAPI services, and how my apps
                 talk to Gait. It reports an application's security checks to its workspace, and it can check who an
-                app's users are when they sign in with Gait, as Lumen's do in development. It's public and open source.
+                app's users are when they sign in with Gait. Its server-side sign-in client lets an app's server sign
+                people in through Gait, as Lumen's server does in development. It's public and open source.
             </p>
             <ul>
                 <li>
-                    Version <strong>{SDK_VERSION}</strong>, on <a href={PYPI}>PyPI</a>. Source on{" "}
+                    Version <strong>{SDK_VERSION}</strong>, the version my apps pin, on <a href={PYPI}>PyPI</a>. Source on{" "}
                     <a href={REPO}>GitHub</a>.
                 </li>
                 <li>Python 3.10 or later. MIT licence.</li>
@@ -57,6 +58,25 @@ export default function GaitSdk() {
                     <StatusBadge feature="productSignIn" /> An app can let its users sign in with Gait accounts, and
                     gait-sdk checks each request's sign-in with Gait. The whole setup, both the app's server and its
                     API, is in <DocLink to="add-gait-sign-in">Add Gait sign-in to an app</DocLink>.
+                </p>
+            </DocSection>
+
+            <DocSection id="sign-in-from-a-server" title="Sign people in from the app's server">
+                <p>
+                    <StatusBadge feature="appSignIn" /> gait-sdk {SDK_VERSION} includes a server-side sign-in client: the
+                    app's server signs a person in with their password (and code), checks the token, asks for the
+                    session's status and reports their activity. It uses the application's connection key and never
+                    runs in a browser. Setup: <DocLink to="add-gait-sign-in#sign-in-through-the-apps-server">Sign in
+                    through the app's server</DocLink>.
+                </p>
+            </DocSection>
+
+            <DocSection id="check-packs" title="Built-in check packs">
+                <p>
+                    <StatusBadge feature="checkPacks" /> Gait and the console are ready for built-in Django, FastAPI
+                    and dependency checks, but the gait-sdk command that runs them is not released yet: gait-sdk{" "}
+                    {SDK_VERSION} does not include it. Until it is, an app reports its own checks as in{" "}
+                    <DocLink to="connecting-your-software">Connecting an app</DocLink>.
                 </p>
             </DocSection>
 

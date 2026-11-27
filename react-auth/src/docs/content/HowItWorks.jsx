@@ -48,8 +48,9 @@ export default function HowItWorks() {
                         <DocLink to="isolation">Isolation and setup</DocLink>.
                     </li>
                     <li>
-                        <strong>A connection key is not a person.</strong> It can only report checks for its own
-                        application. It can't sign in, invite anyone or read anything.
+                        <strong>A connection key is not a person.</strong> It works only for its own application: it
+                        reports checks and, where app sign-in is on, identifies the app's server when it signs a person
+                        in with their own password. It can't sign in as a person, invite anyone or read anything.
                     </li>
                 </ul>
             </DocSection>

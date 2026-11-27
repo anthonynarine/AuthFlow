@@ -168,14 +168,15 @@ describe("CHK2a checks grid", () => {
         expect(formatFact({ nested: 1 })).toBe("—");
     });
 
-    test("empty: 'No checks reported yet', the setup commands, and Early access from featureStatus", () => {
+    test("empty: 'No checks reported yet', the setup commands, and In progress from featureStatus", () => {
         renderCard(loaded({ checks: [], last_run_at: null, reported_checks: 0, total_checks: 21 }));
         expect(screen.getByText("No checks reported yet")).toBeInTheDocument();
         expect(screen.getByLabelText("Setup commands")).toHaveTextContent('pip install "gait-sdk[django]"');
         expect(screen.getByLabelText("Setup commands")).toHaveTextContent("python manage.py gait_check");
         expect(SETUP_SNIPPET).toBe('pip install "gait-sdk[django]"\npython manage.py gait_check');
-        expect(FEATURE_STATUS.checkPacks).toBe("earlyAccess");
-        expect(screen.getByText("Early access")).toBeInTheDocument();
+        expect(FEATURE_STATUS.checkPacks).toBe("inProgress");
+        expect(screen.getByText("In progress")).toBeInTheDocument();
+        expect(screen.getByText(/not in a released gait-sdk yet: version 0.6.0 does not include it/)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "gait-sdk docs" })).toHaveAttribute("href", "/docs/gait-sdk");
         expect(checksSummary({ checks: [], reported_checks: 0, total_checks: 21 })).toBeNull();
     });

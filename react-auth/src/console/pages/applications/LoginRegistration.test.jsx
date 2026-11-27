@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LoginRegistration } from "./LoginRegistration";
-import { fetchLoginRegistration, saveLoginRegistration, challengeLoginRegistration, verifyLoginRegistration, revokeLoginRegistration, changeLoginRegistrationTransport } from "../../api/consoleApi";
+import { fetchLoginRegistration, saveLoginRegistration, challengeLoginRegistration, verifyLoginRegistration, revokeLoginRegistration } from "../../api/consoleApi";
 jest.mock("../../api/consoleApi");
 const application = { id: "app1", name: "Moneta", environment: "production", status: "ACTIVE" };
 const props = { organizationSlug: "moneta", application, canManage: true };
@@ -12,7 +12,7 @@ const pending = { status: "pending", version: 1, backend_url: "https://api.examp
 let client;
 function CurrentLocation() { const location = useLocation(); return <output aria-label="Current route">{JSON.stringify({ pathname: location.pathname, state: location.state })}</output>; }
 function view(values = props) { return <MemoryRouter initialEntries={["/console/moneta/applications/app1?env=production"]}><QueryClientProvider client={client}><LoginRegistration {...values} /><CurrentLocation /></QueryClientProvider></MemoryRouter>; }
-async function setup(expand = true) { const utils = render(view()); await screen.findByLabelText("Backend URL"); if (expand) { for (const name of ["Advanced · session transport and browser support"]) { const button = screen.queryByRole("button", { name }); if (button) fireEvent.click(button); } } if (expand) fireEvent.click(screen.getByRole("button", { name: "1. Register URLs" })); return utils; }
+async function setup(expand = true) { const utils = render(view()); await screen.findByLabelText("Backend URL"); if (expand) { for (const name of ["Advanced · token values and session transport"]) { const button = screen.queryByRole("button", { name }); if (button) fireEvent.click(button); } } if (expand) fireEvent.click(screen.getByRole("button", { name: "1. Register URLs" })); return utils; }
 function stepAction(name) { const step = name === "Save pending registration" ? "1. Register URLs" : name === "Copy backend configuration" ? "3. Connect backend" : "2. Verify ownership"; fireEvent.click(screen.getByRole("button", { name: step })); return screen.getByRole("button", { name }); }
 beforeEach(() => { jest.clearAllMocks(); client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }); fetchLoginRegistration.mockResolvedValue(pending); });
 test("scope reads server registration and keeps software identity and MFA distinct", async () => {
@@ -64,7 +64,7 @@ test("server conflict and fresh-TOTP refusal preserve inputs without claiming re
  await screen.findByText("Registration conflicts with reserved configuration.");
  saveLoginRegistration.mockRejectedValue({ response: { status: 403, data: { code: "reauthentication_required" } } });
  fireEvent.click(stepAction("Save pending registration"));
- await screen.findByText(/Sign in again with password and TOTP/);
+ await screen.findByText(/Sign in again before changing sign-in settings/);
  expect(screen.getByLabelText("Frontend login origin")).toHaveValue(pending.login_origin);
 });
 
@@ -106,52 +106,21 @@ test("active registration without confirmed API base cannot copy SDK configurati
  await setup(); expect(screen.queryByRole("button", { name: "Copy backend configuration" })).not.toBeInTheDocument();
 });
 
-test("transport defaults to bearer and unavailable cookie never submits a change", async () => {
+test("transport is shown as Gait reports it, with no control that posts to an unrouted path", async () => {
+ fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", transport: "bearer", cookie_enabled: false, mfa_policy: "required" });
  await setup();
- expect(screen.getByRole("radio", { name: "Bearer (default)" })).toBeChecked();
- expect(screen.getByRole("radio", { name: "Cookie", exact: true })).toBeDisabled();
- expect(screen.getByRole("button", { name: "Save session transport" })).toBeDisabled();
- expect(screen.getByText(/Verify the exact frontend login origin/)).toBeInTheDocument();
+ const transport = screen.getByRole("region", { name: "Application session transport" });
+ expect(transport).toHaveTextContent("Session transport: Bearer");
+ expect(transport).toHaveTextContent(/Cookie sessions are not available/);
+ expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: /save session transport/i })).not.toBeInTheDocument();
+ expect(screen.getByText(/Sign-in MFA policy:/)).toHaveTextContent("Required");
+ expect(Object.keys(jest.requireMock("../../api/consoleApi"))).not.toContain("changeLoginRegistrationTransport");
 });
-test("verified cookie selection needs confirmation and sends only the transport mutation", async () => {
- fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", session_transport: "bearer", cookie_transport_available: true, supported_session_transports: ["bearer", "cookie"] });
- await setup(); fireEvent.click(screen.getByRole("radio", { name: "Cookie", exact: true }));
- const save = screen.getByRole("button", { name: "Save session transport" });
- expect(save).toBeDisabled();
- fireEvent.click(screen.getByRole("checkbox", { name: /changing transport ends/ }));
- fireEvent.click(save);
- await waitFor(() => expect(changeLoginRegistrationTransport).toHaveBeenCalledWith("moneta", "app1", "cookie"));
- expect(saveLoginRegistration).not.toHaveBeenCalled();
- expect(screen.getByText(/Browsers can block third-party cookies/)).toBeInTheDocument();
- expect(screen.getByText(/Gait does not silently switch transports/)).toBeInTheDocument();
-});
-test("cookie availability must be explicit and consistent; URL edits block transport changes", async () => {
- fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", cookie_transport_available: true, supported_session_transports: ["bearer"] });
- const { unmount } = await setup();
- expect(screen.getByRole("radio", { name: "Cookie", exact: true })).toBeDisabled();
- unmount(); client.clear();
- fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", cookie_transport_available: true, supported_session_transports: ["bearer", "cookie"] });
+test("an unexpected transport value is not presented as Bearer", async () => {
+ fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", transport: undefined });
  await setup();
- fireEvent.change(screen.getByLabelText("Frontend login origin"), { target: { value: "https://edited.example.test" } });
- expect(screen.getByRole("radio", { name: "Cookie", exact: true })).toBeDisabled();
- expect(changeLoginRegistrationTransport).not.toHaveBeenCalled();
-});
-test("disabled rollout permits an explicit bearer rollback without claiming cookie readiness", async () => {
- fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", session_transport: "cookie", cookie_transport_available: false, supported_session_transports: ["bearer"] });
- await setup(); fireEvent.click(screen.getByRole("radio", { name: "Bearer (default)" }));
- fireEvent.click(screen.getByRole("checkbox", { name: /changing transport ends/ }));
- fireEvent.click(screen.getByRole("button", { name: "Save session transport" }));
- await waitFor(() => expect(changeLoginRegistrationTransport).toHaveBeenCalledWith("moneta", "app1", "bearer"));
- expect(screen.getByText(/Cookie transport is unavailable/)).toBeInTheDocument();
-});
-test("transport denial preserves saved authority and explains fresh MFA", async () => {
- fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", session_transport: "bearer", cookie_transport_available: true, supported_session_transports: ["bearer", "cookie"] });
- changeLoginRegistrationTransport.mockRejectedValue({ response: { status: 403, data: { code: "reauthentication_required" } } });
- await setup(); fireEvent.click(screen.getByRole("radio", { name: "Cookie", exact: true }));
- fireEvent.click(screen.getByRole("checkbox", { name: /changing transport ends/ }));
- fireEvent.click(screen.getByRole("button", { name: "Save session transport" }));
- await screen.findByText(/Sign in again with password and TOTP/);
- expect(screen.getByText(/Saved transport:/)).toHaveTextContent("Bearer (default)");
+ expect(screen.getByRole("region", { name: "Application session transport" })).toHaveTextContent("Not reported by Gait");
 });
 
 
@@ -210,7 +179,7 @@ test("save and verify each report their own pending and failed action without cl
  fireEvent.change(screen.getByLabelText("Backend URL"), { target: { value: "https://edited.example.test" } });
  fireEvent.click(stepAction("Save pending registration"));
  const saveAlert = await screen.findByRole("alert");
- expect(saveAlert).toHaveTextContent("Sign in again with password and TOTP");
+ expect(saveAlert).toHaveTextContent("Sign in again before changing sign-in settings");
  fireEvent.change(screen.getByLabelText("Backend URL"), { target: { value: pending.backend_url } });
  fireEvent.click(stepAction("Verify ownership with Gait"));
  await screen.findByText(/Gait refused this action/);

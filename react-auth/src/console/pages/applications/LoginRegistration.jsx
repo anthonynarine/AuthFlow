@@ -4,11 +4,11 @@ import { Card, LoadingState } from "../../components/ui/primitives";
 import { useLocation, useNavigate } from "react-router-dom";
 import { safeReturnTo } from "../../../auth/returnTo";
 import { RegistrationActionFeedback } from "./RegistrationActionFeedback";
-import { fetchLoginRegistration, saveLoginRegistration, challengeLoginRegistration, verifyLoginRegistration, revokeLoginRegistration, changeLoginRegistrationTransport } from "../../api/consoleApi";
+import { fetchLoginRegistration, saveLoginRegistration, challengeLoginRegistration, verifyLoginRegistration, revokeLoginRegistration } from "../../api/consoleApi";
 
 import { HostingChoices, OwnershipProofSetup, frontendOriginFeedback } from "./OwnershipProofSetup";
 import { ENVIRONMENT_LABELS } from "../../hooks/useConsoleScope";
-import { LoginTransportSettings } from "./LoginTransportSettings";
+import { LocalEnrollment, MFA_POLICY_LABELS } from "./LocalEnrollment";
 
 function SettingsDisclosure({ title, children, className = "", feedback }) {
     const [expanded, setExpanded] = useState(false);
@@ -22,7 +22,15 @@ function SettingsDisclosure({ title, children, className = "", feedback }) {
     </section>;
 }
 
-function RegistrationSettings({ application, data, pending, onSave, onChallenge, onVerify, onRevoke, onTransport, feedback, onSignIn }) {
+/** Gait reports the transport; there is no route to change it, so nothing here is editable. */
+export function SessionTransportNote({ transport }) {
+    return <section aria-label="Application session transport">
+        <h3>Session transport</h3>
+        <p>Session transport: <strong>{transport === "bearer" ? "Bearer" : "Not reported by Gait"}</strong>. Gait returns this application’s tokens to its server, which keeps them. Cookie sessions are not available for application sign-in, so there is no transport to choose.</p>
+    </section>;
+}
+
+function RegistrationSettings({ application, data, pending, onSave, onChallenge, onVerify, onRevoke, feedback, onSignIn }) {
     const [backendUrl, setBackendUrl] = useState(data.backend_url || "");
     const [origin, setOrigin] = useState(data.login_origin || "");
     const [layout, setLayout] = useState(data.backend_url === data.login_origin ? "same" : "separate");
@@ -89,9 +97,10 @@ function RegistrationSettings({ application, data, pending, onSave, onChallenge,
                 {connectMode === "assisted" ? <section className="gc-login-handoff" aria-label="Developer or AI handoff"><h3>Share with your developer or AI assistant</h3><pre className="gc-snippet" tabIndex={0}>{handoff}</pre><button type="button" className="gc-button" onClick={() => copy(handoff)}>Copy developer handoff</button></section> : <p>Set the verified values in backend settings, restart the backend, then test the real sign-in flow.</p>}
                 <button type="button" className="gc-button gc-button--primary" onClick={() => setStep("test")}>Continue to login testing</button></> : null}
         </section>
-        <section className="gc-login-panel" aria-label="Test login" hidden={step !== "test"}><h3>Test login · Not tested</h3><p>This checklist is guidance only. Visiting this step does not confirm login or MFA.</p><ol><li>Sign in from the saved frontend origin.</li><li>Complete MFA when required and confirm the backend validates the token.</li><li>Test refresh and logout in supported browsers, including cookie restrictions.</li></ol><a href="/docs/add-gait-sign-in#application-cookie-sessions">Application sign-in guide</a></section>
-        <SettingsDisclosure title="Advanced · session transport and browser support" feedback={actionFeedback("transport")}>
-            <LoginTransportSettings data={data} application={application} pending={pending} dirty={dirty} onSave={onTransport} />
+        <section className="gc-login-panel" aria-label="Test login" hidden={step !== "test"}><h3>Test login · Not tested</h3><p>This checklist is guidance only. Visiting this step does not confirm login or MFA.</p><ol><li>Sign in from the saved frontend origin.</li><li>Complete MFA when required and confirm the backend validates the token.</li><li>Test refresh and logout in supported browsers, including cookie restrictions.</li></ol><a href="/docs/add-gait-sign-in#register-your-apps-sign-in">Application sign-in guide</a></section>
+        <SettingsDisclosure title="Advanced · token values and session transport">
+            <SessionTransportNote transport={data.transport} />
+            <p>Sign-in MFA policy: <strong>{MFA_POLICY_LABELS[data.mfa_policy] || "Not reported by Gait"}</strong>.</p>
             {metadata}
             <p className="gc-muted">Your backend validates access tokens and enforces its own authorization. Registration alone is not MFA proof.</p>
         </SettingsDisclosure>
@@ -105,7 +114,7 @@ function RegistrationSettings({ application, data, pending, onSave, onChallenge,
 }
 
 /** Authenticated server data only. Scope remounts form and copy state; no persisted inputs. */
-export function LoginRegistration({ organizationSlug, application, canManage }) {
+function PublicLoginRegistration({ organizationSlug, application, canManage }) {
     const navigate = useNavigate();
     const location = useLocation();
     const returnTo = safeReturnTo(location.pathname + location.search);
@@ -113,14 +122,27 @@ export function LoginRegistration({ organizationSlug, application, canManage }) 
     const queryClient = useQueryClient();
     const key = ["console", organizationSlug, "all", "applications", application.id, "login-registration"];
     const query = useQuery({ queryKey: key, queryFn: () => fetchLoginRegistration(organizationSlug, application.id), enabled: canManage, retry: false });
-    const mutation = useMutation({ mutationFn: ({ action, values }) => action === "transport" ? changeLoginRegistrationTransport(organizationSlug, application.id, values) : action === "save" ? saveLoginRegistration(organizationSlug, application.id, values) : action === "challenge" ? challengeLoginRegistration(organizationSlug, application.id) : action === "verify" ? verifyLoginRegistration(organizationSlug, application.id) : revokeLoginRegistration(organizationSlug, application.id),
+    const mutation = useMutation({ mutationFn: ({ action, values }) => action === "save" ? saveLoginRegistration(organizationSlug, application.id, values) : action === "challenge" ? challengeLoginRegistration(organizationSlug, application.id) : action === "verify" ? verifyLoginRegistration(organizationSlug, application.id) : revokeLoginRegistration(organizationSlug, application.id),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: key, exact: true }) });
-    const feedback = Object.fromEntries(["save", "challenge", "verify", "transport", "revoke"].map((action) => [action, mutation.variables?.action === action ? { status: mutation.status, error: mutation.error } : { status: "idle" }]));
+    const feedback = Object.fromEntries(["save", "challenge", "verify", "revoke"].map((action) => [action, mutation.variables?.action === action ? { status: mutation.status, error: mutation.error } : { status: "idle" }]));
     let body;
     if (!canManage) body = <p>Only Owners and Admins can view and manage human-login registration.</p>;
     else if (query.isLoading) body = <LoadingState label="Loading login registration…" />;
     else if (query.isError || !query.data) body = <><p role="alert">Login registration is unavailable, or your role does not have access. No login readiness is confirmed.</p><button type="button" className="gc-button" onClick={() => query.refetch()}>Retry login registration</button></>;
     else body = <RegistrationSettings key={`${organizationSlug}/${application.id}/${application.environment}/${query.data.version || query.data.updated_at || "initial"}/${query.data.status}`} application={application} data={query.data} pending={mutation.isPending}
-        onTransport={(values) => mutation.mutate({ action: "transport", values })} onChallenge={() => mutation.mutate({ action: "challenge" })} onSave={(values) => mutation.mutate({ action: "save", values })} onVerify={() => mutation.mutate({ action: "verify" })} onRevoke={() => mutation.mutate({ action: "revoke" })} feedback={feedback} onSignIn={onSignIn} />;
+        onChallenge={() => mutation.mutate({ action: "challenge" })} onSave={(values) => mutation.mutate({ action: "save", values })} onVerify={() => mutation.mutate({ action: "verify" })} onRevoke={() => mutation.mutate({ action: "revoke" })} feedback={feedback} onSignIn={onSignIn} />;
     return <Card title="Set up user sign-in" subtitle={`${application.name} · Application environment: ${ENVIRONMENT_LABELS[application.environment] || application.environment}`}>{body}</Card>;
+}
+
+/**
+ * A `local` application signs in through a local enrollment, which Gait keeps
+ * apart from the public registration (the public routes answer 403 for it).
+ * If Gait says this local application already has a public registration, the
+ * public card is shown instead.
+ */
+export function LoginRegistration(props) {
+    if (props.application.environment === "local") {
+        return <LocalEnrollment {...props} renderPublic={() => <PublicLoginRegistration {...props} />} />;
+    }
+    return <PublicLoginRegistration {...props} />;
 }

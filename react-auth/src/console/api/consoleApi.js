@@ -259,9 +259,20 @@ export async function revokeLoginRegistration(organizationSlug, applicationId) {
     return data;
 }
 
-/** Transport changes are separate from URL edits and require server verification. */
-export async function changeLoginRegistrationTransport(organizationSlug, applicationId, session_transport) {
-    const { data } = await authAxios.post(`${app(organizationSlug, applicationId)}/login-registration/transport/`, { session_transport });
+/**
+ * Local sign-in enrollment (a `local` application on a hosted development
+ * Gait). Separate from the public registration above: Gait answers the public
+ * routes with 403 for a locally enrolled app. Gait accepts exactly `origins`
+ * and optionally `mfa_policy`; nothing else is sent.
+ */
+export async function fetchHostedEnrollment(organizationSlug, applicationId) {
+    const { data } = await authAxios.get(`${app(organizationSlug, applicationId)}/hosted-enrollment/`);
+    return data;
+}
+export async function saveHostedEnrollment(organizationSlug, applicationId, { origins, mfa_policy }) {
+    const body = { origins };
+    if (mfa_policy !== undefined) body.mfa_policy = mfa_policy;
+    const { data } = await authAxios.put(`${app(organizationSlug, applicationId)}/hosted-enrollment/`, body);
     return data;
 }
 

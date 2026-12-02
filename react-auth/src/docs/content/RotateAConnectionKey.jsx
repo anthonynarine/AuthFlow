@@ -29,6 +29,12 @@ export default function RotateAConnectionKey() {
                         will live, for example <code>prod server, Sept rotation</code>.
                     </li>
                     <li>
+                        Choose its purpose, the same as the old key's: <strong>Sign-in key</strong> if your server signs
+                        users in through Gait, <strong>Signals key</strong> if your app reports security checks. Replacing
+                        an <strong>Any (legacy)</strong> key that does both? Issue one key of each kind. See{" "}
+                        <DocLink to="applications-and-connection-keys#key-purpose">Key purpose</DocLink>.
+                    </li>
+                    <li>
                         Copy the key into your secret store now. It's shown once; Gait keeps only a fingerprint.
                     </li>
                 </ol>

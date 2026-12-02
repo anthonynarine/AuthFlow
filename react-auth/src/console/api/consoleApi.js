@@ -1,4 +1,5 @@
 import { authAxios, publicAxios } from "../../interceptors/axios";
+import { MissingCredentialPurposeError, isIssuablePurpose } from "../../utils/credentialPurpose";
 
 /**
  * Gait console API calls. Transport only: every call goes through
@@ -93,9 +94,13 @@ export async function fetchCredentials(organizationSlug, applicationId) {
 /**
  * Issues a key. The response is the only time `raw_secret` exists anywhere:
  * callers must hand it straight to the one-time dialog and never cache it.
+ *
+ * GAIT-41: `purpose` (`sign_in` | `signals`) is required; without a valid one
+ * nothing is sent. Gait before GAIT-40 ignores the extra key.
  */
-export async function issueCredential(organizationSlug, applicationId, label) {
-    const { data } = await authAxios.post(`${app(organizationSlug, applicationId)}/credentials/`, { label });
+export async function issueCredential(organizationSlug, applicationId, label, purpose) {
+    if (!isIssuablePurpose(purpose)) throw new MissingCredentialPurposeError();
+    const { data } = await authAxios.post(`${app(organizationSlug, applicationId)}/credentials/`, { label, purpose });
     return data;
 }
 

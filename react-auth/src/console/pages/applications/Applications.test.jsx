@@ -342,10 +342,11 @@ describe("F2 connection keys", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Issue key" }));
         const form = screen.getByRole("dialog", { name: "Issue a connection key" });
         fireEvent.change(within(form).getByLabelText("Label (optional)"), { target: { value: "laptop" } });
+        fireEvent.click(within(form).getByRole("radio", { name: /^Sign-in key/ }));
         fireEvent.click(within(form).getByRole("button", { name: "Issue key" }));
 
         const dialog = await screen.findByRole("dialog", { name: "Save this connection key now" });
-        expect(issueCredential).toHaveBeenCalledWith("app-one", "a1", "laptop");
+        expect(issueCredential).toHaveBeenCalledWith("app-one", "a1", "laptop", "sign_in");
         expect(within(dialog).getByLabelText("Connection key")).toHaveValue(ONE_TIME_SECRET);
         expect(dialog).toHaveTextContent("This key can't be shown again.");
         expect(within(dialog).getByText(/EXPECTED_WORKSPACE = "app-one"/)).toHaveTextContent('EXPECTED_ENVIRONMENT = "production"');
@@ -380,6 +381,7 @@ describe("F2 connection keys", () => {
         issueCredential.mockResolvedValue({ credential_id: "k3", raw_secret: ONE_TIME_SECRET, created_at: "2026-09-26T16:00:00Z", label: "" });
         renderAt("/console/app-one/applications/a1?env=production");
         fireEvent.click(await screen.findByRole("button", { name: "Issue key" }));
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("radio", { name: /^Signals key/ }));
         fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Issue key" }));
         const dialog = await screen.findByRole("dialog", { name: "Save this connection key now" });
         fireEvent.click(within(dialog).getByRole("button", { name: "Copy key" }));
@@ -392,8 +394,72 @@ describe("F2 connection keys", () => {
         });
         renderAt("/console/app-one/applications/a1?env=production");
         fireEvent.click(await screen.findByRole("button", { name: "Issue key" }));
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("radio", { name: /^Sign-in key/ }));
         fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Issue key" }));
         expect(await screen.findByText("Credentials can only be issued for an active application.")).toBeInTheDocument();
+    });
+
+    // GAIT-41 (QA Q-3): the owner chooses each key's purpose; nothing is sent without one.
+    test("the dialog explains both purposes in plain words and has no default", async () => {
+        renderAt("/console/app-one/applications/a1?env=production");
+        fireEvent.click(await screen.findByRole("button", { name: "Issue key" }));
+        const form = screen.getByRole("dialog", { name: "Issue a connection key" });
+        const group = within(form).getByRole("group", { name: "What is this key for?" });
+        expect(group).toHaveTextContent(
+            "Sign-in key: your server signs users in through Gait.Signals key: your app reports security checks."
+        );
+        within(group).getAllByRole("radio").forEach((radio) => expect(radio).not.toBeChecked());
+    });
+
+    test("denied: with no purpose chosen, no request is sent and the dialog asks for one", async () => {
+        renderAt("/console/app-one/applications/a1?env=production");
+        fireEvent.click(await screen.findByRole("button", { name: "Issue key" }));
+        const form = screen.getByRole("dialog", { name: "Issue a connection key" });
+        fireEvent.change(within(form).getByLabelText("Label (optional)"), { target: { value: "laptop" } });
+        fireEvent.click(within(form).getByRole("button", { name: "Issue key" }));
+        expect(within(form).getByRole("alert")).toHaveTextContent("Choose what this key is for: Sign-in key or Signals key.");
+        expect(issueCredential).not.toHaveBeenCalled();
+        // Choosing one clears the prompt and lets the request go, with exactly that purpose.
+        issueCredential.mockResolvedValue({ credential_id: "k3", raw_secret: ONE_TIME_SECRET, created_at: "2026-09-26T16:00:00Z", label: "laptop", purpose: "signals" });
+        fireEvent.click(within(form).getByRole("radio", { name: /^Signals key/ }));
+        expect(within(form).queryByRole("alert")).toBeNull();
+        fireEvent.click(within(form).getByRole("button", { name: "Issue key" }));
+        const dialog = await screen.findByRole("dialog", { name: "Save this connection key now" });
+        expect(issueCredential).toHaveBeenCalledTimes(1);
+        expect(issueCredential).toHaveBeenCalledWith("app-one", "a1", "laptop", "signals");
+        expect(dialog).toHaveTextContent("Signals key");
+    });
+
+    test("a 400 about the purpose shows Gait's own text and no key", async () => {
+        issueCredential.mockRejectedValue({ response: { status: 400, data: { purpose: ['"both" is not a valid choice.'] } } });
+        renderAt("/console/app-one/applications/a1?env=production");
+        fireEvent.click(await screen.findByRole("button", { name: "Issue key" }));
+        const form = screen.getByRole("dialog", { name: "Issue a connection key" });
+        fireEvent.click(within(form).getByRole("radio", { name: /^Sign-in key/ }));
+        fireEvent.click(within(form).getByRole("button", { name: "Issue key" }));
+        expect(await within(form).findByRole("alert")).toHaveTextContent('"both" is not a valid choice.');
+        expect(screen.queryByRole("dialog", { name: "Save this connection key now" })).toBeNull();
+        expect(screen.queryByLabelText("Connection key")).toBeNull();
+    });
+
+    test("the key list shows each key's purpose, and asks to rotate a legacy key", async () => {
+        fetchCredentials.mockResolvedValue([
+            { ...KEYS[0], purpose: "sign_in" },
+            { ...KEYS[1], credential_id: "k4", label: "ci", purpose: "signals", status: "ACTIVE", revoked_at: null },
+            { ...KEYS[1], credential_id: "k5", label: "old", purpose: "legacy_any", status: "ACTIVE", revoked_at: null },
+        ]);
+        renderAt("/console/app-one/applications/a1?env=production");
+        const table = await screen.findByRole("table", { name: "Connection keys" });
+        expect(within(table).getByRole("columnheader", { name: "Purpose" })).toBeInTheDocument();
+        expect(within(table).getByRole("row", { name: /prod server/ })).toHaveTextContent("Sign-in");
+        expect(within(table).getByRole("row", { name: /^ci/ })).toHaveTextContent("Signals");
+        expect(within(table).getByRole("row", { name: /^old/ })).toHaveTextContent("Any (legacy)Rotate to a single purpose");
+    });
+
+    test("a Gait that reports no purpose (before GAIT-40) shows no Purpose column", async () => {
+        renderAt("/console/app-one/applications/a1?env=production");
+        const table = await screen.findByRole("table", { name: "Connection keys" });
+        expect(within(table).queryByRole("columnheader", { name: "Purpose" })).toBeNull();
     });
 
     test("revoking shows when the key was last used, and warns if that was recent", async () => {

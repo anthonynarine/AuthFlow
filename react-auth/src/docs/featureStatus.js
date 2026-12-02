@@ -42,6 +42,10 @@ export const FEATURE_STATUS = {
     // them per application, but the gait-sdk command that runs them is not in a
     // released gait-sdk (0.6.0 does not include it). Flip when it is released.
     checkPacks: "inProgress",
+    // Connection-key purposes (sign-in or signals). The console asks for one
+    // when it issues a key; Gait keeps each key to its purpose only once the
+    // API release that adds purposes is in production. Flip to "live" then.
+    keyPurposes: "inProgress",
     // Everything else: accounts, workspaces, applications, keys, signals.
     core: "live",
 };
@@ -96,6 +100,11 @@ export const FEATURE_INFO = {
         name: "Lumen reports its security checks",
         summary: "Lumen's security-check reporting with gait-sdk is built but not yet running.",
         doc: "what-gait-is#who-its-for",
+    },
+    keyPurposes: {
+        name: "One purpose per connection key",
+        summary: "Each new key is either a sign-in key, for an app's server that signs users in through Gait, or a signals key, for reporting security checks.",
+        doc: "applications-and-connection-keys#key-purpose",
     },
     checkPacks: {
         name: "Built-in check packs",

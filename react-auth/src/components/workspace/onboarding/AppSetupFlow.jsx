@@ -4,6 +4,13 @@ import { AuthHeading } from "../../../ds/AuthLayout";
 import { Alert, Button } from "../../../ds/components";
 import { BackendSetupInstructions } from "./BackendSetupInstructions";
 import { FRAMEWORKS, buildSetupSteps } from "./sdkInstructions";
+import { apiFieldErrors } from "../../../console/utils/apiErrors";
+import {
+  PURPOSE_OPTIONS,
+  PURPOSE_QUESTION,
+  PURPOSE_REQUIRED_MESSAGE,
+  isIssuablePurpose,
+} from "../../../utils/credentialPurpose";
 
 function describeError(error) {
   if (error?.response?.status === 403) {
@@ -11,6 +18,11 @@ function describeError(error) {
   }
   if (error?.response?.data?.detail) {
     return String(error.response.data.detail);
+  }
+  // A 400 with field errors (e.g. {purpose: ["..."]}): Gait's own wording.
+  const fieldMessages = Object.values(apiFieldErrors(error)).filter(Boolean);
+  if (fieldMessages.length) {
+    return fieldMessages.join(" ");
   }
   return "Something went wrong generating your Connection Key. Please try again.";
 }
@@ -42,6 +54,16 @@ function FrameworkPicker({ frameworkKey, onChoose, stepLabel }) {
 
 function SetupInstructions({ organizationSlug, application, frameworkKey, onChangeFramework, connectionKey, onGenerateKey, isIssuing, keyError, stepLabel }) {
   const steps = buildSetupSteps({ frameworkKey, organizationSlug, application });
+  // GAIT-41: no default purpose; nothing is sent until the owner chooses.
+  const [purpose, setPurpose] = useState(null);
+  const [purposeMissing, setPurposeMissing] = useState(false);
+  const generate = () => {
+    if (!isIssuablePurpose(purpose)) {
+      setPurposeMissing(true);
+      return;
+    }
+    onGenerateKey(purpose);
+  };
 
   return (
     <>
@@ -60,8 +82,27 @@ function SetupInstructions({ organizationSlug, application, frameworkKey, onChan
               You'll need a Connection Key for step 2 below. It's shown exactly once — if you've already generated and
               saved one for this App, you don't need another.
             </p>
+            <fieldset className="ds-purpose">
+              <legend className="ds-text">{PURPOSE_QUESTION}</legend>
+              {PURPOSE_OPTIONS.map((option) => (
+                <label key={option.value} className="ds-check">
+                  <input
+                    type="radio"
+                    name="connection-key-purpose"
+                    value={option.value}
+                    checked={purpose === option.value}
+                    onChange={() => {
+                      setPurpose(option.value);
+                      setPurposeMissing(false);
+                    }}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </fieldset>
+            {purposeMissing && <p className="ds-error" role="alert">{PURPOSE_REQUIRED_MESSAGE}</p>}
             <div className="ds-row-actions">
-              <Button small onClick={onGenerateKey} disabled={isIssuing}>
+              <Button small onClick={generate} disabled={isIssuing}>
                 {isIssuing ? "Generating…" : "Generate Connection Key"}
               </Button>
             </div>
@@ -194,7 +235,7 @@ export function AppSetupFlow({ organizationSlug, application, onDone, stepLabel 
       frameworkKey={frameworkKey}
       onChangeFramework={() => setFrameworkKey(null)}
       connectionKey={null}
-      onGenerateKey={() => issueCredential().catch(() => {})}
+      onGenerateKey={(purpose) => issueCredential(purpose).catch(() => {})}
       isIssuing={isIssuing}
       keyError={keyError}
       stepLabel={stepLabel}

@@ -533,3 +533,7 @@
   .ds-row { grid-template-columns: 1fr; }
   .ds-facts div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* GAIT-41: the connection-key purpose choice in app setup. */
+.ds-purpose { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px; }
+.ds-purpose legend { padding: 0; margin-bottom: 10px; font-weight: 600; }

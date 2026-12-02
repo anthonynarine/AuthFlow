@@ -1,9 +1,9 @@
 /**
- * GAIT-41 (QA Q-3 on GAIT-40): every new connection key names its purpose.
+ * Every new connection key names its purpose.
  *
  * Gait's credential API (POST .../applications/<id>/credentials/) takes
- * `purpose`, `sign_in` or `signals`; once GAIT-40 is deployed it requires it
- * and answers 400 without it. Before GAIT-40 the backend's serializer ignores
+ * `purpose`, `sign_in` or `signals`; a Gait with key purposes requires it and
+ * answers 400 without it. An older Gait's serializer ignores
  * unknown keys, so sending `purpose` is always safe.
  *
  * `legacy_any` exists only on keys issued before purposes existed. Gait never
@@ -29,6 +29,42 @@ export const PURPOSE_LABELS = Object.freeze({
 });
 
 export const LEGACY_PURPOSE_HINT = "Rotate to a single purpose";
+
+const hasOwn = (object, key) => typeof key === "string" && Object.prototype.hasOwnProperty.call(object, key);
+
+/**
+ * The plain label for a purpose Gait reported, or null for anything else.
+ * Only the table's own entries count, so a value such as "constructor" or
+ * "__proto__" is unknown rather than something inherited.
+ */
+export function purposeLabel(purpose) {
+    return hasOwn(PURPOSE_LABELS, purpose) ? PURPOSE_LABELS[purpose] : null;
+}
+
+// Plain names for the fields of a key-issuance request, for Gait's field errors.
+const FIELD_LABELS = Object.freeze({ purpose: "Purpose", label: "Label" });
+
+/**
+ * Gait's field errors on a 400 to a key-issuance request, each prefixed with
+ * the field's plain name ("Purpose: This field is required."), or null when
+ * the response carries none. Messages that are not about one field
+ * (non_field_errors) keep Gait's text alone.
+ */
+export function issuanceFieldErrorMessage(error) {
+    const data = error?.response?.status === 400 ? error.response.data : null;
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    const parts = Object.keys(data)
+        .filter((field) => field !== "detail" && field !== "code" && Array.isArray(data[field]))
+        .map((field) => {
+            const text = data[field].filter((message) => typeof message === "string").join(" ");
+            if (!text) return null;
+            if (field === "non_field_errors") return text;
+            const name = hasOwn(FIELD_LABELS, field) ? FIELD_LABELS[field] : field.replace(/_/g, " ");
+            return `${name.charAt(0).toUpperCase()}${name.slice(1)}: ${text}`;
+        })
+        .filter(Boolean);
+    return parts.length ? parts.join(" ") : null;
+}
 
 export function isIssuablePurpose(purpose) {
     return typeof purpose === "string" && ISSUABLE_PURPOSES.includes(purpose);

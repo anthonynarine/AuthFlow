@@ -4,12 +4,12 @@ import { AuthHeading } from "../../../ds/AuthLayout";
 import { Alert, Button } from "../../../ds/components";
 import { BackendSetupInstructions } from "./BackendSetupInstructions";
 import { FRAMEWORKS, buildSetupSteps } from "./sdkInstructions";
-import { apiFieldErrors } from "../../../console/utils/apiErrors";
 import {
   PURPOSE_OPTIONS,
   PURPOSE_QUESTION,
   PURPOSE_REQUIRED_MESSAGE,
   isIssuablePurpose,
+  issuanceFieldErrorMessage,
 } from "../../../utils/credentialPurpose";
 
 function describeError(error) {
@@ -19,10 +19,10 @@ function describeError(error) {
   if (error?.response?.data?.detail) {
     return String(error.response.data.detail);
   }
-  // A 400 with field errors (e.g. {purpose: ["..."]}): Gait's own wording.
-  const fieldMessages = Object.values(apiFieldErrors(error)).filter(Boolean);
-  if (fieldMessages.length) {
-    return fieldMessages.join(" ");
+  // A 400 with field errors (e.g. {purpose: ["..."]}): Gait's own wording, after the field's name.
+  const fieldMessage = issuanceFieldErrorMessage(error);
+  if (fieldMessage) {
+    return fieldMessage;
   }
   return "Something went wrong generating your Connection Key. Please try again.";
 }
@@ -54,7 +54,7 @@ function FrameworkPicker({ frameworkKey, onChoose, stepLabel }) {
 
 function SetupInstructions({ organizationSlug, application, frameworkKey, onChangeFramework, connectionKey, onGenerateKey, isIssuing, keyError, stepLabel }) {
   const steps = buildSetupSteps({ frameworkKey, organizationSlug, application });
-  // GAIT-41: no default purpose; nothing is sent until the owner chooses.
+  // No default purpose; nothing is sent until the owner chooses.
   const [purpose, setPurpose] = useState(null);
   const [purposeMissing, setPurposeMissing] = useState(false);
   const generate = () => {

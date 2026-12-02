@@ -9,8 +9,8 @@ import { MissingCredentialPurposeError, isIssuablePurpose } from "../utils/crede
  *   { purpose: "sign_in" | "signals" }
  *   -> { credential_id, raw_secret, created_at, purpose }
  *
- * GAIT-41: `purpose` is required (GAIT-40 answers 400 without it; earlier
- * Gait ignores it). Without a valid purpose this hook sends nothing.
+ * `purpose` is required (a Gait with key purposes answers 400 without it; an
+ * older Gait ignores it). Without a valid purpose this hook sends nothing.
  *
  * Verified read-only against applications/{views,serializers}.py on the
  * ONB2 backend branch: the response contains the raw secret exactly once,

@@ -437,7 +437,7 @@ describe("F2 connection keys", () => {
         const form = screen.getByRole("dialog", { name: "Issue a connection key" });
         fireEvent.click(within(form).getByRole("radio", { name: /^Sign-in key/ }));
         fireEvent.click(within(form).getByRole("button", { name: "Issue key" }));
-        expect(await within(form).findByRole("alert")).toHaveTextContent('"both" is not a valid choice.');
+        expect(await within(form).findByRole("alert")).toHaveTextContent('Purpose: "both" is not a valid choice.');
         expect(screen.queryByRole("dialog", { name: "Save this connection key now" })).toBeNull();
         expect(screen.queryByLabelText("Connection key")).toBeNull();
     });
@@ -454,6 +454,18 @@ describe("F2 connection keys", () => {
         expect(within(table).getByRole("row", { name: /prod server/ })).toHaveTextContent("Sign-in");
         expect(within(table).getByRole("row", { name: /^ci/ })).toHaveTextContent("Signals");
         expect(within(table).getByRole("row", { name: /^old/ })).toHaveTextContent("Any (legacy)Rotate to a single purpose");
+    });
+
+    test("a purpose that is not the table's own entry (__proto__, constructor) shows as Unknown", async () => {
+        fetchCredentials.mockResolvedValue([
+            { ...KEYS[0], credential_id: "k6", label: "proto", purpose: "__proto__" },
+            { ...KEYS[0], credential_id: "k7", label: "ctor", purpose: "constructor" },
+        ]);
+        renderAt("/console/app-one/applications/a1?env=production");
+        const table = await screen.findByRole("table", { name: "Connection keys" });
+        expect(within(table).getByRole("row", { name: /^proto/ })).toHaveTextContent("Unknown");
+        expect(within(table).getByRole("row", { name: /^ctor/ })).toHaveTextContent("Unknown");
+        expect(table).not.toHaveTextContent("function");
     });
 
     test("a Gait that reports no purpose (before GAIT-40) shows no Purpose column", async () => {

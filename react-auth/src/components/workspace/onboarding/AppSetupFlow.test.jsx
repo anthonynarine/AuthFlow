@@ -261,7 +261,7 @@ describe("AppSetupFlow — connection key purpose (GAIT-41)", () => {
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
     chooseDjango();
     generateKey();
-    expect(await screen.findByRole("alert")).toHaveTextContent("This field is required.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Purpose: This field is required.");
     expect(screen.queryByText(RAW_SECRET)).not.toBeInTheDocument();
     expect(authAxios.post).toHaveBeenCalledTimes(1);
   });

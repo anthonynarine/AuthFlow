@@ -95,8 +95,8 @@ export async function fetchCredentials(organizationSlug, applicationId) {
  * Issues a key. The response is the only time `raw_secret` exists anywhere:
  * callers must hand it straight to the one-time dialog and never cache it.
  *
- * GAIT-41: `purpose` (`sign_in` | `signals`) is required; without a valid one
- * nothing is sent. Gait before GAIT-40 ignores the extra key.
+ * `purpose` (`sign_in` | `signals`) is required; without a valid one nothing
+ * is sent. An older Gait, without key purposes, ignores the extra key.
  */
 export async function issueCredential(organizationSlug, applicationId, label, purpose) {
     if (!isIssuablePurpose(purpose)) throw new MissingCredentialPurposeError();

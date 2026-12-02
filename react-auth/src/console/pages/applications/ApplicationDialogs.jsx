@@ -4,11 +4,12 @@ import { Field } from "../../components/ui/Field";
 import { apiErrorMessage, apiFieldErrors } from "../../utils/apiErrors";
 import { formatDateTime } from "../../utils/formatDate";
 import {
-    PURPOSE_LABELS,
     PURPOSE_OPTIONS,
     PURPOSE_QUESTION,
     PURPOSE_REQUIRED_MESSAGE,
     isIssuablePurpose,
+    issuanceFieldErrorMessage,
+    purposeLabel,
 } from "../../../utils/credentialPurpose";
 
 import { BackendSetupInstructions } from "../../../components/workspace/onboarding/BackendSetupInstructions";
@@ -192,7 +193,7 @@ export function RetireDialog({ application, mutation, onClose }) {
  */
 export function IssueKeyDialog({ organizationSlug, application, issue, onIssued, onClose }) {
     const [label, setLabel] = useState("");
-    // GAIT-41: no default. The owner chooses; nothing is sent until they do.
+    // No default purpose. The owner chooses; nothing is sent until they do.
     const [purpose, setPurpose] = useState(null);
     const [purposeMissing, setPurposeMissing] = useState(false);
     const [frameworkKey, setFrameworkKey] = useState("django");
@@ -226,7 +227,7 @@ export function IssueKeyDialog({ organizationSlug, application, issue, onIssued,
         try {
             const result = await issue(label.trim(), purpose);
             if (!active.current) return;
-            // Show the purpose only as Gait reports it (Gait before GAIT-40 returns none).
+            // Show the purpose only as Gait reports it (an older Gait, without key purposes, returns none).
             setIssued({ secret: result.raw_secret, label: result.label, createdAt: result.created_at, purpose: result.purpose });
             setPhase("secret");
             onIssued();
@@ -255,7 +256,7 @@ export function IssueKeyDialog({ organizationSlug, application, issue, onIssued,
             <Dialog
                 title="Save this connection key now"
                 description={`${application.name} · ${application.environment}${
-                    PURPOSE_LABELS[issued.purpose] ? ` · ${PURPOSE_LABELS[issued.purpose]} key` : ""
+                    purposeLabel(issued.purpose) ? ` · ${purposeLabel(issued.purpose)} key` : ""
                 }${issued.label ? ` · ${issued.label}` : ""}`}
                 onClose={close}
                 closeOnBackdrop={false}
@@ -339,7 +340,11 @@ export function IssueKeyDialog({ organizationSlug, application, issue, onIssued,
                         onChange={(event) => setLabel(event.target.value)}
                     />
                 </Field>
-                <FormError error={error} />
+                {error ? (
+                    <p className="gc-form-error" role="alert">
+                        {issuanceFieldErrorMessage(error) || apiErrorMessage(error)}
+                    </p>
+                ) : null}
             </form>
         </Dialog>
     );

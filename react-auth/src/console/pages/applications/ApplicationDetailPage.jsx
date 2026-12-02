@@ -8,7 +8,7 @@ import { ENVIRONMENT_LABELS } from "../../hooks/useConsoleScope";
 import { formatDateTime } from "../../utils/formatDate";
 import { DeleteUnusedDialog, IssueKeyDialog, RenameDialog, RetireDialog, RevokeKeyDialog, StatusDialog } from "./ApplicationDialogs";
 import { APPLICATION_STATUS_LABELS, CREDENTIAL_STATUS_LABELS } from "./applicationStatus";
-import { LEGACY_PURPOSE_HINT, PURPOSE_LABELS } from "../../../utils/credentialPurpose";
+import { LEGACY_PURPOSE_HINT, PURPOSE_LABELS, purposeLabel } from "../../../utils/credentialPurpose";
 import { ChecksCard, checksSummary } from "./ChecksCard";
 import {
     useApplication,
@@ -57,7 +57,7 @@ function CredentialPurpose({ purpose }) {
             </span>
         );
     }
-    return PURPOSE_LABELS[purpose] || <span className="gc-muted">Unknown</span>;
+    return purposeLabel(purpose) || <span className="gc-muted">Unknown</span>;
 }
 
 function KeysCard({ application, credentials, canManage, onIssue, onRevoke }) {
@@ -78,7 +78,7 @@ function KeysCard({ application, credentials, canManage, onIssue, onRevoke }) {
     if (credentials.isLoading) body = <LoadingState label="Loading keys…" />;
     else if (credentials.isError) body = <ErrorState error={credentials.error} onRetry={credentials.refetch} />;
     else {
-        // GAIT-41: Gait reports each key's purpose from GAIT-40 on; before that
+        // Gait reports each key's purpose once it supports purposes; before that
         // the list has no `purpose`, and the column stays hidden.
         const showPurpose = (credentials.data || []).some((credential) => typeof credential.purpose === "string");
         const purposeColumn = { key: "purpose", header: "Purpose", render: (c) => <CredentialPurpose purpose={c.purpose} /> };

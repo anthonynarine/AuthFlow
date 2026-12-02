@@ -4,7 +4,7 @@
  * these; never copy them, so nothing can drift apart.
  */
 
-export const SDK_VERSION = "0.5.4";
+export const SDK_VERSION = "0.6.0";
 export const GAIT_API_URL = "https://api.gaitobservatory.com/api";
 
 /** Install a framework extra, or the core package for other Python services. */
@@ -86,6 +86,57 @@ class ProjectList(APIView):
         # The app decides what they may see.
         ...`;
 
+// App sign-in through the app's server (the confidential client), as Lumen's
+// server does. Every value comes from the console: the application's sign-in
+// card ("Values for your server") and a connection key kept in server secrets.
+export const CONFIDENTIAL_SIGN_IN = `import os
+from gait_sdk.confidential import AsyncConfidentialClient, ConfidentialConfig
+from gait_sdk.verification import JwksVerifier
+
+config = ConfidentialConfig(
+    api_base_url="<Gait API URL from the console>",
+    application_id="<application ID from the console>",
+    audience="<audience from the console>",
+    credential=os.environ["GAIT_APPLICATION_CREDENTIAL"],  # the connection key
+)
+gait = AsyncConfidentialClient(config)
+verifier = JwksVerifier(
+    jwks_url="<public JWKS URL from the console>",
+    issuer="<issuer from the console>",
+    audience=config.audience,
+)
+
+async def sign_in(email, password, ask_for_code):
+    result = await gait.login(email=email, password=password)
+    if result["mfa_required"]:
+        # The handle lasts 2 minutes. Keep it on the server, never in the browser.
+        result = await gait.complete_mfa(
+            mfa_transaction=result["mfa_transaction"], otp=await ask_for_code())
+    identity = verifier.verify(result["access_token"])  # always verify
+    return identity, result  # keep both tokens on the server`;
+
+export const CONFIDENTIAL_SESSION = `from gait_sdk.confidential import ConfidentialError
+
+async def is_still_signed_in(access_token):
+    # Live check. With gait-sdk 0.6.0 it raises until Gait's session time
+    # limits apply to the session: treat any error as "not confirmed".
+    try:
+        await gait.status(access_token=access_token)
+        return True
+    except ConfidentialError:
+        return False  # refuse the sensitive action; never skip this check
+
+async def person_did_something(access_token, generation):
+    # Only for a real action by the person, never for polling or refreshing.
+    return await gait.activity(access_token=access_token, generation=generation)
+
+async def refresh(refresh_token):
+    return await gait.refresh(refresh_token=refresh_token)  # one at a time; save both tokens
+
+async def sign_out(refresh_token):
+    await gait.logout(refresh_token=refresh_token)`;
+
+// Without app sign-in: the app's server calls Gait's own sign-in routes.
 // Add Gait sign-in to an app: the app's server, not the browser, talks to Gait.
 export const SERVER_SIGN_IN = `# The app's server, not the browser, talks to Gait.
 import requests

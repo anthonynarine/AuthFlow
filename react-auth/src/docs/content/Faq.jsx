@@ -44,7 +44,9 @@ export default function FaqPage() {
                         [
                             "Does Gait change Lumen's code, servers or data?",
                             <>
-                                No. A connection key can only report security checks. See{" "}
+                                No. A connection key lets an app's server report its security checks and, where app
+                                sign-in is on, sign its own users in and report their activity. It gives Gait no access
+                                to the app. See{" "}
                                 <DocLink to="what-gait-is#what-gait-is-not">What Gait is not</DocLink>.
                             </>,
                         ],
@@ -95,8 +97,9 @@ export default function FaqPage() {
                         [
                             "Can a connection key sign in to the console?",
                             <>
-                                No. It can't sign in, invite anyone or read anything; it only reports checks for its own
-                                application. See <DocLink to="people-and-applications">People and applications</DocLink>.
+                                No. It can't sign in to the console, invite anyone or read anything. It reports checks
+                                for its own application and, where app sign-in is on, identifies that application's
+                                server when it signs a person in with their own password. See <DocLink to="people-and-applications">People and applications</DocLink>.
                             </>,
                         ],
                         [
@@ -176,8 +179,9 @@ export default function FaqPage() {
                         [
                             "Do Lumen's users sign in with Gait?",
                             <>
-                                Yes, in development: <StatusBadge feature="lumenSignIn" />. Lumen signs in through Gait
-                                with gait-sdk, but Lumen itself isn't in production yet. Gait says who they are; Lumen
+                                Yes, in development: <StatusBadge feature="lumenSignIn" />. Lumen's server signs
+                                people in through Gait with gait-sdk's server-side sign-in client, but Lumen itself isn't
+                                in production yet. Gait says who they are; Lumen
                                 decides what they can do. See{" "}
                                 <DocLink to="add-gait-sign-in">Add Gait sign-in to an app</DocLink>, then{" "}
                                 <DocLink to="product-organizations-and-invites">

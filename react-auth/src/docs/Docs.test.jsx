@@ -276,7 +276,9 @@ describe("docs are public", () => {
         expect(xhrOpen).not.toHaveBeenCalled();
         expect(fetchSpy).not.toHaveBeenCalled();
         expect(screen.getByTestId("location")).toHaveTextContent(`/docs/${DOC_PAGES[DOC_PAGES.length - 1].slug}`);
-    });
+        // Renders every docs page in turn: about 3-4 s alone, so it gets its
+        // own longer timeout instead of flaking at Jest's 5 s default under load.
+    }, 30000);
 
     test.each([
         ["/developers", "gait-sdk", "gait-sdk"],

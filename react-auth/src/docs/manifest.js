@@ -2,7 +2,7 @@
  * Gait documentation — the list of pages.
  *
  * Gait is my internal security system, not offered to other companies
- * (GAIT-13). In production today it protects itself; Lumen is in development
+ * (an owner decision). In production today it protects itself; Lumen is in development
  * (it signs in through Gait; its check reporting is built, not yet running). Write in the first person ("I",
  * "my apps") and use Lumen as the example app.
  *
@@ -120,7 +120,7 @@ export const DOC_GROUPS = [
             {
                 slug: "add-gait-sign-in",
                 title: "Add Gait sign-in to an app",
-                summary: "How an app's users sign in with Gait (Lumen's do, in development): the app's server signs them in, gait-sdk checks each request.",
+                summary: "How an app's users sign in with Gait (Lumen's do, in development): the app's server signs them in with gait-sdk, under the application's sign-in registration and MFA policy.",
             },
             {
                 slug: "gait-sdk",

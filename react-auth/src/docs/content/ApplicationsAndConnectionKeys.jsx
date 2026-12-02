@@ -90,8 +90,9 @@ export default function ApplicationsAndConnectionKeys() {
                     application is active, so reactivate before issuing the replacement.
                 </p>
                 <p>
-                    A leaked key can only report checks for its own application. It can't sign in, see your console or
-                    reach another application.
+                    A leaked key works only for its own application: it can report checks and, where app sign-in or
+                    activity reporting is on, make those calls for its own application. It can't sign anyone in without
+                    their password, see your console or reach another application.
                 </p>
             </DocSection>
 

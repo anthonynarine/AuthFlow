@@ -99,3 +99,27 @@ describe("Netlify redirects for retired pages", () => {
         expect(index).toBeLessThan(rules.findIndex(([source]) => source === "/*"));
     });
 });
+
+describe("gait-sdk 0.6.0 facts", () => {
+    test("pins 0.6.0 everywhere through snippets.js", () => {
+        expect(SDK_VERSION).toBe("0.6.0");
+    });
+
+    test("check packs are not presented as part of 0.6.0", () => {
+        renderSdkPage();
+        const packs = section("Built-in check packs");
+        expect(packs).toHaveTextContent("the gait-sdk command that runs them is not released yet: gait-sdk 0.6.0 does not include it");
+        expect(within(packs).getByText("In progress", { selector: ".doc-status" })).toBeInTheDocument();
+        expect(document.body.textContent).not.toMatch(/gait-sdk checks your Django/);
+    });
+
+    test("names the server-side sign-in client and links to its setup", () => {
+        renderSdkPage();
+        const signIn = section("Sign people in from the app's server");
+        expect(signIn).toHaveTextContent(/never runs in a browser/);
+        expect(within(signIn).getByRole("link", { name: /Sign in through the app's server/ })).toHaveAttribute(
+            "href",
+            "/docs/add-gait-sign-in#sign-in-through-the-apps-server"
+        );
+    });
+});

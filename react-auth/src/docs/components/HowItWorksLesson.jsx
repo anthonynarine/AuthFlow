@@ -102,7 +102,7 @@ const EXPLORE = {
     },
     software: {
         title: "Lumen",
-        body: "Holds a connection key for one application in one environment. It can report security checks for that application and nothing else: a key can't sign in, invite anyone or read anything.",
+        body: "Holds a connection key for one application in one environment, on its server. It reports security checks for that application and, where app sign-in is on, identifies the server when it signs a person in with their own password. A key can't sign in as a person, invite anyone or read anything.",
         nodes: ["software", "hub"],
         paths: ["software"],
         items: ["findings"],

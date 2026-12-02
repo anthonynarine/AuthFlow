@@ -8,36 +8,40 @@
  *   inDevelopment  works in an app that is itself still in development (not in production)
  *   inProgress     built but not yet running; not live
  *
- * Lumen is in development, not in production (GAIT-13 review). It signs in
- * through Gait with gait-sdk; its security-check reporting is built but not yet
- * running. Every claim about Lumen using Gait points at `lumenSignIn` or
- * `lumenChecks`, never at a live key.
+ * Checked against Gait's source and gait-sdk 0.6.0 on the STATUS_AS_OF date.
+ * Lumen is in development, not in production. Its server signs people in
+ * through Gait with gait-sdk's server-side sign-in client; its security-check
+ * reporting is built but not yet running. Every claim about Lumen using Gait
+ * points at `lumenSignIn` or `lumenChecks`, never at a live key.
  */
-export const STATUS_AS_OF = "2026-09-28";
+export const STATUS_AS_OF = "2026-11-27";
 
 export const FEATURE_STATUS = {
-    // Stage E1: confirming your email address. Live with the E1-E3 release.
+    // Confirming your email address.
     emailVerification: "live",
-    // Stage F4: the console's Members screen and invite-accept page.
-    // Shipped with F4.
+    // The console's Members screen and invite-accept page.
     membersAndInviteAccept: "live",
-    // Stage F3: the console's Findings screen (watch, acknowledge, accept
-    // risk). Shipped with F3.
+    // The console's Findings screen (watch, acknowledge, accept risk).
     findingsScreen: "live",
     // Two-step verification (authenticator codes) and recovery codes, from the
-    // Account page. Shipped with the AUTH-B release on 2026-09-28.
+    // Account page.
     twoStepVerification: "live",
-    // Sign-in for an app's own users with Gait accounts (gait-sdk), on Gait's side.
+    // Sign-in for an app's own users with Gait accounts, on Gait's side.
     productSignIn: "earlyAccess",
-    // Lumen signs in through Gait with gait-sdk, but Lumen itself is still in
-    // development. Flip to "live" only when Lumen is in production on it.
+    // App sign-in through the app's own server (gait-sdk's server-side sign-in
+    // client), with a per-application MFA policy and activity reporting. Built
+    // in Gait and in gait-sdk 0.6.0; each Gait turns it on separately, and it is
+    // off unless it is turned on.
+    appSignIn: "inProgress",
+    // Lumen signs in through Gait, but Lumen itself is still in development.
+    // Flip to "live" only when Lumen is in production on it.
     lumenSignIn: "inDevelopment",
     // Lumen's gait-sdk self-check command exists but has never reported to Gait.
     lumenChecks: "inProgress",
-    // CHK2a/2b: the built-in check packs (Django, FastAPI, deps via
-    // `gait_check`) and the console's per-application checks grid. Flip to "live" once
-    // gait-sdk 0.6.0 is on PyPI.
-    checkPacks: "earlyAccess",
+    // Built-in check packs: Gait accepts their results and the console shows
+    // them per application, but the gait-sdk command that runs them is not in a
+    // released gait-sdk (0.6.0 does not include it). Flip when it is released.
+    checkPacks: "inProgress",
     // Everything else: accounts, workspaces, applications, keys, signals.
     core: "live",
 };
@@ -78,9 +82,14 @@ export const FEATURE_INFO = {
         summary: "An app's users sign in with Gait accounts, verified with gait-sdk.",
         doc: "add-gait-sign-in",
     },
+    appSignIn: {
+        name: "Sign-in through an app's own server",
+        summary: "The app's server signs people in with gait-sdk and its connection key, with an MFA policy per application. Off unless a Gait turns it on.",
+        doc: "add-gait-sign-in#sign-in-through-the-apps-server",
+    },
     lumenSignIn: {
         name: "Lumen signs in through Gait",
-        summary: "Lumen, my clinical app, is in development. It signs in through Gait with gait-sdk.",
+        summary: "Lumen, my clinical app, is in development. Its server signs people in through Gait with gait-sdk's server-side sign-in client.",
         doc: "what-gait-is#who-its-for",
     },
     lumenChecks: {
@@ -90,7 +99,7 @@ export const FEATURE_INFO = {
     },
     checkPacks: {
         name: "Built-in check packs",
-        summary: "gait-sdk checks your Django or FastAPI settings and your dependencies; each application's results appear in the console.",
+        summary: "Gait and the console are ready for each application's built-in check results. The gait-sdk command that runs the checks is not released yet; gait-sdk 0.6.0 does not include it.",
         doc: "gait-sdk",
     },
 };
@@ -103,7 +112,7 @@ export const STATUS_LABELS = {
     inProgress: "In progress",
 };
 
-/** STATUS_AS_OF as "28 September 2026". */
+/** STATUS_AS_OF as "27 November 2026". */
 export function statusAsOfLabel() {
     const [year, month, day] = STATUS_AS_OF.split("-").map(Number);
     return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", {

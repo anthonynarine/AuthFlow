@@ -3,8 +3,8 @@ import { DocLink, DocSection } from "../components/DocPrimitives";
 
 // Only what the code does today, for every workspace. Deliberately no numbers
 // (limits and lifetimes can change) and no claims beyond the listed items:
-// e.g. not "every secret is hashed". SEC1 (live, v135): the two-step secret is
-// encrypted in the database, and HTTPS is enforced on the website and API
+// e.g. not "every secret is hashed". Live in production since 2026-09-28: the
+// two-step secret is encrypted in the database, and HTTPS is enforced on the website and API
 // (redirect plus HSTS). No key-management specifics, no HSTS duration, and no
 // compliance names.
 
@@ -54,7 +54,11 @@ export default function HowGaitProtectsYourData() {
                         A key stops working at once when it's revoked, when its application is suspended or retired,
                         or when its workspace is suspended.
                     </li>
-                    <li>A key can only report checks. It can't sign in, invite anyone or read anything.</li>
+                    <li>
+                        A key works only for its own application. It reports checks and, where app sign-in or activity
+                        reporting is on, identifies the app's server when it signs a person in or reports their
+                        activity. It can't sign in as a person, invite anyone or read anything.
+                    </li>
                 </ul>
             </DocSection>
 

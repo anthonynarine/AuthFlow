@@ -1,7 +1,9 @@
 import React from "react";
-import { Callout, CodeBlock, DocLink, DocSection, StatusBadge } from "../components/DocPrimitives";
+import { Callout, CodeBlock, DocLink, DocSection, DocTable, StatusBadge } from "../components/DocPrimitives";
 import { Diagram } from "../components/Diagram";
 import {
+    CONFIDENTIAL_SESSION,
+    CONFIDENTIAL_SIGN_IN,
     GAIT_API_URL,
     INSTALL,
     LINK_BY_INVITE,
@@ -13,7 +15,28 @@ import {
     VERIFY_USER_VIEW,
 } from "./snippets";
 
-// Server-side bearer examples and explicitly enabled application cookie sessions are separate flows.
+// Two server-side flows: app sign-in through the app's server (the
+// confidential client, as Lumen's server uses it) and Gait's own sign-in
+// routes. In both the browser never holds Gait's tokens. There is no cookie
+// mode for app sign-in: Gait reports Bearer only.
+
+const APP_SIGN_IN = `sequenceDiagram
+    autonumber
+    actor P as Person
+    participant S as App server with gait-sdk
+    participant G as Gait
+
+    P->>S: Email and password
+    S->>G: Sign in, with the app's connection key
+    G-->>S: Ask for the code (if needed)
+    P->>S: Code from their authenticator app
+    S->>G: The code, with the connection key
+    G-->>S: Access token and refresh token
+    Note over S: Checks the token with Gait's public keys, keeps both tokens
+    P->>S: Use the app
+    S->>G: Status, and activity for real actions
+    G-->>S: Still signed in, and until when
+    S-->>P: Page`;
 
 const HOW_IT_FITS = `sequenceDiagram
     autonumber
@@ -46,17 +69,152 @@ export default function AddGaitSignIn() {
                 <DocLink to="people-and-applications#your-products-own-users">An app's own users</DocLink>.
             </p>
 
-            <DocSection id="application-cookie-sessions" title="Choose Bearer or supported Cookie sessions">
-                <p>In Console → Applications → your application → Human login settings, register the exact HTTPS frontend origin and publish the server-issued ownership challenge. Choose whether frontend and backend share a host, and select AWS, Vercel, Netlify, Heroku, backend-served frontend or another host for publishing guidance. These choices change instructions only; the frontend login origin is the browser’s actual sign-in origin, while the backend URL is informational. Gait must verify ownership before the registration is active. Keep local and production registrations separate.
+            <DocSection id="two-ways-to-sign-in" title="Two ways to sign people in">
+                <p>In both, the app's server talks to Gait and keeps the tokens. The browser never holds Gait's tokens.</p>
+                <ul>
+                    <li>
+                        <strong>App sign-in through the app's server</strong> <StatusBadge feature="appSignIn" />: the
+                        server uses gait-sdk's server-side sign-in client with the application's connection key. The
+                        application has its own sign-in registration and MFA policy. This is how Lumen's server signs
+                        people in <StatusBadge feature="lumenSignIn" />. See{" "}
+                        <DocLink to="add-gait-sign-in#sign-in-through-the-apps-server">Sign in through the app's server</DocLink>.
+                    </li>
+                    <li>
+                        <strong>Gait's own sign-in routes</strong>: the server posts the person's email and password to
+                        Gait's sign-in routes, and the app's API asks Gait who each request is from. See{" "}
+                        <DocLink to="add-gait-sign-in#sign-people-in">The app's server signs people in</DocLink>.
+                    </li>
+                </ul>
+            </DocSection>
+
+            <DocSection id="register-your-apps-sign-in" title="Register the app's sign-in">
+                <p>
+                    App sign-in needs a <strong>sign-in registration</strong> for the application. It ties the
+                    application to where its people sign in, gives it its own token audience, and holds its MFA policy.
+                    Set it up on the application's page in the console: <strong>Set up user sign-in</strong>.
                 </p>
-                <p>For Netlify and Vercel, put the exact server-issued proof body in <code>public/.well-known/gait-domain-verification</code> and deploy the frontend. For AWS static hosting, publish the proof object through S3/CloudFront or Amplify; for EC2/ECS/Elastic Beanstalk or a backend-served frontend, add the shown Django or FastAPI route on that frontend host. Heroku environment values are useful only if your application already implements a proof route that reads them; they do not create an endpoint. The optional existing-route pattern shows GAIT_DOMAIN_VERIFICATION_CONTENT and GAIT_DOMAIN_VERIFICATION_EXPIRES_AT with the server expiry converted to Unix epoch seconds. Use your route’s actual variable names, then remove temporary settings after verification or expiry. Manual instructions, a downloadable proof file and a copyable Developer or AI handoff all use the saved server challenge’s exact destination and expiry. A generated file does not deploy itself. Expired challenges need a new challenge from Gait; only Verify ownership with Gait can activate the registration.</p>
-                <p>Bearer is the default. Cookie becomes selectable only when Gait reports it available for your active, verified registration. Changing transport requires an Owner or Admin with a recent password and authenticator-code sign-in, increments the registration version, and ends existing sessions and pending MFA flows. Users must sign in again. Application keys and registration ownership are not proof of current-session MFA.</p>
-                <p>Cookie mode keeps refresh tokens in server-controlled HttpOnly cookies; access tokens stay in memory. The browser must send <code>credentials: "include"</code> and <code>X-Gait-Auth: "1"</code>. It supplies the exact verified Origin automatically. Send <code>session_transport: "cookie"</code> with the login and two-factor-login JSON bodies. Cookie refresh and logout use <code>/api/auth/refresh/</code> and <code>/api/auth/logout/</code> with an empty body; do not send refresh tokens, application IDs or cookie names. Gait chooses cookie names and attributes.</p>
-                <Callout title="Test your actual browser">
-                    Secure cookies with SameSite=None do not bypass third-party-cookie blocking. If your app and Gait are on different sites, browser policy may block them. Test login, required MFA, refresh and logout in your deployed browser. An active registration does not confirm this round trip. Use a supported deployment topology and browser, or explicitly change to a Bearer integration whose MFA transport is supported. Bearer MFA can still require a temporary cookie, so it is not a guaranteed workaround for blocked cookies; there is no silent transport fallback.
+                <DocTable caption="The two kinds of sign-in registration">
+                    <thead>
+                        <tr>
+                            <th scope="col">Kind</th>
+                            <th scope="col">For</th>
+                            <th scope="col">How Gait accepts it</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Public registration</td>
+                            <td>A <code>production</code> application with a real front end on an <code>https</code> address</td>
+                            <td>You publish a short proof file on that address and ask Gait to check it</td>
+                        </tr>
+                        <tr>
+                            <td>Local enrollment</td>
+                            <td>A <code>local</code> application while you develop, on a development Gait</td>
+                            <td>You list 1 to 10 addresses such as <code>http://localhost:3000</code>; no proof file</td>
+                        </tr>
+                    </tbody>
+                </DocTable>
+                <ul>
+                    <li>Only an Owner or Admin of the workspace can see or change it.</li>
+                    <li>
+                        Every change needs a <strong>fresh sign-in</strong> to the console, from the last 5 minutes:
+                        your password if your account has no two-step verification, or your password and authenticator
+                        code if it does. Staff and superuser accounts always need the code. Otherwise Gait asks you to
+                        sign in again, and nothing changes.
+                    </li>
+                    <li>
+                        <strong>Any change signs everyone out of that application.</strong> Changing its addresses or
+                        its MFA policy ends every session signed in through it. A changed public registration also needs
+                        its proof checked again before anyone can sign in.
+                    </li>
+                    <li>A revoked registration can't be used again. Make a new application.</li>
+                </ul>
+                <Callout kind="note" title="Bearer only">
+                    Gait returns an app's tokens to the app's server, which keeps them. Cookie sessions are not
+                    available for app sign-in, so there is no session setting to choose.
                 </Callout>
-                <p>Editing the origin, changing transport, revoking registration or suspending the application invalidates its prior sessions under Gait’s server policy. Restoring a setting does not restore old sessions. These application settings do not grant Console cookie trust or change other applications.</p>
-                <p>The server-side examples below describe Bearer integration. Do not combine their refresh-token handling with Cookie mode.</p>
+            </DocSection>
+
+            <DocSection id="application-mfa-policy" title="The application's MFA policy">
+                <p>Each registration has an MFA policy, Optional (the default) or Required:</p>
+                <DocTable caption="Who can sign in through the app">
+                    <thead>
+                        <tr>
+                            <th scope="col">The person</th>
+                            <th scope="col">Optional</th>
+                            <th scope="col">Required</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Has two-step verification on</td><td>Password, then code</td><td>Password, then code</td></tr>
+                        <tr><td>Doesn't use two-step verification</td><td>Password only</td><td>Can't sign in</td></tr>
+                        <tr><td>Started setting it up but didn't finish</td><td>Can't sign in</td><td>Can't sign in</td></tr>
+                    </tbody>
+                </DocTable>
+                <p>
+                    The policy never weakens two-step verification for someone who has it on. Choose it before people
+                    start using the app: changing it signs everyone out of that application.
+                </p>
+            </DocSection>
+
+            <DocSection id="sign-in-through-the-apps-server" title="Sign in through the app's server">
+                <p>
+                    <StatusBadge feature="appSignIn" /> Each Gait turns app sign-in on separately; until it does, Gait
+                    answers that it is unavailable. Install gait-sdk on the app's server and give its sign-in client
+                    four values: the Gait API URL, the application ID and the audience (all shown on the application's
+                    sign-in card once it is registered), and a connection key, kept in the server's secrets.
+                </p>
+                <Diagram
+                    source={APP_SIGN_IN}
+                    description="A person gives the app's server their email and password. The server, using gait-sdk and the application's connection key, signs them in with Gait. If Gait asks for a code, the person gives it to the server, which sends it on. Gait returns an access token and a refresh token. The server checks the token with Gait's public keys and keeps both tokens. While the person uses the app, the server asks Gait for the session's status, and reports activity for real actions; Gait says whether the person is still signed in and until when."
+                />
+                <CodeBlock label="Shell" code={INSTALL} />
+                <CodeBlock label="Python" code={CONFIDENTIAL_SIGN_IN} />
+                <ul>
+                    <li>
+                        <strong>Always verify the access token</strong> with Gait's public keys, the issuer and the
+                        application's own audience. Getting a token back from Gait is not the same as checking it.
+                    </li>
+                    <li>
+                        <strong>The code step</strong> is a short-lived handle Gait returns instead of tokens. Keep it on
+                        the server and send it back with the person's code (or one of their recovery codes).
+                    </li>
+                    <li>
+                        <strong>Build every call on the server.</strong> Don't pass the browser's own request through to
+                        Gait: Gait refuses a sign-in call that carries a <code>Cookie</code>,{" "}
+                        <code>Authorization</code> or <code>Origin</code> header.
+                    </li>
+                </ul>
+                <Callout kind="warning" title="One answer for every refusal">
+                    A wrong key or application ID, a suspended application, no active registration, the wrong environment or a wrong password
+                    all get the same answer: 401, "Application authentication denied." Gait doesn't
+                    say which one it was, on purpose. Check each in turn, starting with the application ID and key.
+                </Callout>
+            </DocSection>
+
+            <DocSection id="activity-reporting" title="Status and activity reporting">
+                <p>
+                    A session can end before its tokens do: after a sign-out, a change to the registration, or a time
+                    limit. Ask Gait for the session's <strong>status</strong> before anything sensitive; it says
+                    whether the person is still signed in and when the session ends.
+                </p>
+                <Callout kind="warning" title="Status needs Gait's session time limits">
+                    With gait-sdk 0.6.0, status and activity work only while Gait's session time limits apply to the
+                    session. Until they are on, gait-sdk raises an error instead of an answer: it fails closed rather
+                    than report a session it can't vouch for. Treat that error as "not confirmed" and refuse the
+                    sensitive action. Never skip the live check.
+                </Callout>
+                <p>
+                    Where Gait has session time limits on, the app's server reports <strong>activity</strong> when the
+                    person really does something, so they aren't signed out while working. Each report carries the
+                    counter from the last status or activity answer; a stale one is refused, so the same report can't
+                    count twice. Polling and refreshing are not activity.
+                </p>
+                <CodeBlock label="Python" code={CONFIDENTIAL_SESSION} />
+                <p>
+                    Refresh one session at a time and save both new tokens. If gait-sdk can't tell whether a refresh
+                    went through, sign the person in again rather than retrying the old token.
+                </p>
             </DocSection>
 
             <DocSection id="what-gait-sets-up" title="What gets set up on Gait's side">
@@ -71,8 +229,8 @@ export default function AddGaitSignIn() {
                         app's server signs in for all its users, so this is set up for it.
                     </li>
                     <li>
-                        <strong>Signing in from the browser</strong>, if the app's web page should call Gait directly
-                        rather than go through its server. Verify its exact frontend origin in Human login settings and use only the transports Gait reports as available.
+                        <strong>Signing in from the browser</strong> is not offered. The app's web page talks to the
+                        app's server, and the server talks to Gait.
                     </li>
                     <li>
                         <strong>Emails.</strong> Password-reset and email-confirmation emails come from Gait, and their
@@ -87,7 +245,8 @@ export default function AddGaitSignIn() {
                     description="A person gives the app's server their email and password. The server signs them in with Gait and keeps the access and refresh tokens in its own session. When the person uses the app, the server calls the app's API with the access token. gait-sdk in the API asks Gait who it is, remembering the answer for up to 45 seconds, and gets back the subject and email. The app's rules decide, and the API answers."
                 />
                 <p>
-                    The server and the API can be the same application. In this server-side flow, the browser never holds Gait's tokens.
+                    This is the flow through Gait's own sign-in routes, described in the next sections. The server and
+                    the API can be the same application. The browser never holds Gait's tokens.
                 </p>
             </DocSection>
 
@@ -136,7 +295,8 @@ export default function AddGaitSignIn() {
                     </li>
                     <li>
                         Save <strong>both</strong> tokens from every refresh. The refresh token changes each time, and
-                        using an old one again signs the person out everywhere.
+                        using an old one again ends that session: Gait treats it as stolen and signs the person out of
+                        that sign-in (their other sessions are not affected).
                     </li>
                     <li>
                         To sign out, call <code>POST logout/</code> with the refresh token, then clear the server's session.
@@ -168,10 +328,17 @@ export default function AddGaitSignIn() {
                     </li>
                 </ul>
                 <CodeBlock label="Python" code={LIVE_SESSION_VIEW} />
-                <Callout kind="note" title="The connection key isn't part of sign-in">
-                    An application's connection key identifies the app and reports its security checks. Signing
-                    people in and checking their tokens never use it.
+                <Callout kind="note" title="The connection key in sign-in">
+                    Gait's own sign-in routes and this token check don't use the connection key. App sign-in does: the
+                    app's server sends its key with every sign-in, status and activity call, so Gait knows which
+                    application is asking. The key alone never signs anyone in; the person's password (and code) still
+                    does.
                 </Callout>
+                <p>
+                    These checks are for sessions from Gait's own sign-in routes. A session from app sign-in is checked
+                    with Gait's public keys and the status call instead (see{" "}
+                    <DocLink to="add-gait-sign-in#activity-reporting">Status and activity reporting</DocLink>).
+                </p>
             </DocSection>
 
             <DocSection id="link-to-your-users" title="Link Gait people to the app's users">
@@ -202,11 +369,11 @@ export default function AddGaitSignIn() {
                 <ul>
                     <li>
                         <strong>A CORS error in the browser:</strong> the web page is calling Gait directly. Go
-                        through the server, or check the exact verified frontend origin and transport availability in Human login settings. Console trust is configured separately.
+                        through the app's server.
                     </li>
                     <li>
                         <strong>Everything is 401 after 15 minutes:</strong> refresh isn't running, or the new refresh
-                        token isn't being saved in the server-side Bearer flow. In Cookie mode, check whether the browser stored and returned the cookie; third-party-cookie policy can block it.
+                        token isn't being saved on the server.
                     </li>
                     <li>
                         <strong>The API answers 503:</strong> check <code>GAIT_AUTH_URL</code>, and that the API can
@@ -224,6 +391,24 @@ export default function AddGaitSignIn() {
                         <strong><code>two-factor-login/</code> answers 401:</strong> either the code was wrong (ask for
                         another), or more than 10 minutes passed or the sign-in was already finished (start again at{" "}
                         <code>login/</code>).
+                    </li>
+                    <li>
+                        <strong>401 "Application authentication denied." on every app sign-in call:</strong> check the
+                        application ID and connection key, that the application is active and in the right environment,
+                        that its registration is active, and that the server isn't forwarding the browser's headers.
+                    </li>
+                    <li>
+                        <strong>A person without two-step verification can't sign in through the app:</strong> the
+                        application's MFA policy is Required, or their two-step setup is unfinished.
+                    </li>
+                    <li>
+                        <strong>Everyone was signed out of the app:</strong> its sign-in registration changed. A changed
+                        public registration also needs its proof checked again.
+                    </li>
+                    <li>
+                        <strong>The console asks you to sign in again when you change sign-in settings:</strong> your
+                        console sign-in is older than 5 minutes, or your account has two-step verification (or is a
+                        staff or superuser account) and you signed in without the code.
                     </li>
                 </ul>
             </DocSection>

@@ -102,7 +102,7 @@ test("journey badges: Live only if it works in the console today", async () => {
     expect(journey4).toHaveLength(7);
     // Every step depends on the app signing its users in with Gait, which is early access (productSignIn).
     expect(new Set(journey4)).toEqual(new Set(["Early access"]));
-    expect(screen.getByText(/Status as of 28 September 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Status as of 27 November 2026/)).toBeInTheDocument();
 });
 
 test("updating the status object is all it takes to flip a badge", async () => {

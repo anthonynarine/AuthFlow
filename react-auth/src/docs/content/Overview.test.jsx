@@ -91,7 +91,7 @@ describe("What Gait is", () => {
             "In development",
             "In progress",
         ]);
-        expect(screen.getByText(/Status as of 28 September 2026/)).toBeInTheDocument();
+        expect(screen.getByText(/Status as of 27 November 2026/)).toBeInTheDocument();
     });
 
     test("the status object drives the badge and the waiting note", () => {
@@ -164,7 +164,7 @@ describe("How it works", () => {
         const lesson = screen.getByRole("figure");
         fireEvent.click(within(lesson).getByRole("button", { name: "Explore" }));
         fireEvent.click(within(lesson).getByRole("button", { name: /Production runtime/ }));
-        expect(within(lesson).getByText(/a key can't sign in, invite anyone or read anything/)).toBeInTheDocument();
+        expect(within(lesson).getByText(/A key can't sign in as a person, invite anyone or read anything/)).toBeInTheDocument();
 
         fireEvent.click(within(lesson).getByRole("button", { name: "By role" }));
         fireEvent.click(within(lesson).getByRole("button", { name: "End user" }));

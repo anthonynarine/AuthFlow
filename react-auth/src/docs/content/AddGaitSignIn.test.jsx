@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { DocsPage } from "../DocsPage";
 import { FEATURE_INFO, FEATURE_STATUS } from "../featureStatus";
 import { GLOSSARY } from "./Glossary";
-import { SERVER_REFRESH_SIGN_OUT, SERVER_SIGN_IN, VERIFY_USER_SETTINGS } from "./snippets";
+import { CONFIDENTIAL_SESSION, CONFIDENTIAL_SIGN_IN, SERVER_REFRESH_SIGN_OUT, SERVER_SIGN_IN, VERIFY_USER_SETTINGS } from "./snippets";
 
 function renderDoc(slug) {
     return render(
@@ -68,7 +68,9 @@ describe("Add Gait sign-in to an app", () => {
         expect(api).toHaveTextContent(/503/);
         expect(api).toHaveTextContent(/up to 45 seconds/);
         expect(api).toHaveTextContent(/require_live_session/);
-        expect(within(api).getByRole("complementary", { name: "The connection key isn't part of sign-in" })).toBeInTheDocument();
+        expect(within(api).getByRole("complementary", { name: "The connection key in sign-in" })).toHaveTextContent(
+            /The key alone never signs anyone in/
+        );
     });
 
     test("shows both ways to link people, and says to use the app's own roles", () => {
@@ -90,8 +92,11 @@ describe("Add Gait sign-in to an app", () => {
     test("doesn't claim what isn't true yet", () => {
         renderDoc("add-gait-sign-in");
         const text = document.body.textContent;
-        expect(text).not.toMatch(/hosted sign-in|sign-in page hosted|audience|jwks|email_verified|your own brand/i);
+        expect(text).not.toMatch(/hosted sign-in|sign-in page hosted|email_verified|your own brand/i);
         expect(text).not.toMatch(/confirmed email|email is confirmed/i);
+        // No cookie mode for app sign-in: Gait reports Bearer only.
+        expect(text).not.toMatch(/X-Gait-Auth|session_transport|\/api\/auth\/refresh\/|SameSite/);
+        expect(text).not.toMatch(/signs the person out everywhere/);
     });
 });
 
@@ -126,17 +131,85 @@ describe("pages that point to it", () => {
 });
 
 
-test("cookie guidance separates verified registration, browser readiness and explicit bearer fallback", () => {
-    renderDoc("add-gait-sign-in");
-    const transport = screen.getByRole("region", { name: "Choose Bearer or supported Cookie sessions" });
-    expect(transport).toHaveTextContent("Bearer is the default");
-    expect(transport).toHaveTextContent("Cookie becomes selectable only when Gait reports it available");
-    expect(transport).toHaveTextContent("ends existing sessions and pending MFA flows");
-    expect(transport).toHaveTextContent('credentials: "include"');
-    expect(transport).toHaveTextContent('X-Gait-Auth: "1"');
-    expect(transport).toHaveTextContent("/api/auth/refresh/");
-    expect(transport).toHaveTextContent("/api/auth/logout/");
-    expect(transport).toHaveTextContent("third-party-cookie blocking");
-    expect(transport).toHaveTextContent("there is no silent transport fallback");
-    expect(transport).toHaveTextContent("do not grant Console cookie trust");
+describe("app sign-in through the app's server", () => {
+    test("is In progress from featureStatus.js and uses the shared confidential-client snippet", () => {
+        expect(FEATURE_STATUS.appSignIn).toBe("inProgress");
+        expect(FEATURE_INFO.appSignIn.doc).toBe("add-gait-sign-in#sign-in-through-the-apps-server");
+        expect(CONFIDENTIAL_SIGN_IN).toContain("from gait_sdk.confidential import AsyncConfidentialClient, ConfidentialConfig");
+        expect(CONFIDENTIAL_SIGN_IN).toContain('credential=os.environ["GAIT_APPLICATION_CREDENTIAL"]');
+        expect(CONFIDENTIAL_SIGN_IN).toContain("verifier.verify(");
+        expect(CONFIDENTIAL_SESSION).toMatch(/gait\.status\(.*gait\.activity\(/s);
+        renderDoc("add-gait-sign-in");
+        const flow = section("Sign in through the app's server");
+        expect(within(flow).getAllByText("In progress", { selector: ".doc-status" }).length).toBeGreaterThan(0);
+        expect(flow).toHaveTextContent(/Always verify the access token/);
+    });
+
+    test("states the uniform refusal at public level", () => {
+        renderDoc("add-gait-sign-in");
+        const callout = within(section("Sign in through the app's server")).getByRole("complementary", { name: "One answer for every refusal" });
+        expect(callout).toHaveTextContent('401, "Application authentication denied."');
+        expect(callout).toHaveTextContent(/doesn't say which one it was, on purpose/);
+    });
+
+    test("registration: two kinds, owner/admin, the current fresh-proof rule, sign-out on change, Bearer only", () => {
+        renderDoc("add-gait-sign-in");
+        const reg = section("Register the app's sign-in");
+        expect(reg).toHaveTextContent(/Public registration/);
+        expect(reg).toHaveTextContent(/Local enrollment/);
+        expect(reg).toHaveTextContent(/1 to 10 addresses such as http:\/\/localhost:3000/);
+        expect(reg).toHaveTextContent(/Only an Owner or Admin/);
+        expect(reg).toHaveTextContent(/from the last 5 minutes: your password if your account has no two-step verification, or your password and authenticator code if it does/);
+        expect(reg).toHaveTextContent(/Any change signs everyone out of that application/);
+        expect(within(reg).getByRole("complementary", { name: "Bearer only" })).toHaveTextContent(/Cookie sessions are not available/);
+    });
+
+    test("the MFA policy table never weakens two-step for people who have it", () => {
+        renderDoc("add-gait-sign-in");
+        const policy = section("The application's MFA policy");
+        const table = within(policy).getByRole("table", { name: "Who can sign in through the app" });
+        expect(within(table).getByRole("row", { name: /Has two-step verification on/ })).toHaveTextContent("Password, then codePassword, then code");
+        expect(within(table).getByRole("row", { name: /Doesn't use two-step verification/ })).toHaveTextContent("Password onlyCan't sign in");
+        expect(policy).toHaveTextContent(/never weakens two-step verification/);
+    });
+
+    test("activity reporting: real actions only, a counter against replays", () => {
+        renderDoc("add-gait-sign-in");
+        const activity = section("Status and activity reporting");
+        expect(activity).toHaveTextContent(/Polling and refreshing are not activity/);
+        expect(activity).toHaveTextContent(/a stale one is refused/);
+    });
+
+    test("status fails closed with gait-sdk 0.6.0 until session time limits apply; never skip it", () => {
+        // The behaviour, not just the words: the status function's error
+        // branch returns False ("not confirmed"), and True only follows a
+        // status call that did not raise.
+        const statusFn = CONFIDENTIAL_SESSION.slice(
+            CONFIDENTIAL_SESSION.indexOf("async def is_still_signed_in"),
+            CONFIDENTIAL_SESSION.indexOf("async def person_did_something")
+        );
+        const exceptBranch = statusFn.slice(statusFn.indexOf("except ConfidentialError:"));
+        expect(exceptBranch).toMatch(/^except ConfidentialError:\n\s+return False\b/);
+        expect(exceptBranch).not.toMatch(/return True|\bpass\b|raise/);
+        expect(statusFn).toMatch(/try:\n\s+await gait\.status\(access_token=access_token\)\n\s+return True\n\s+except ConfidentialError:/);
+        expect(statusFn.match(/return True/g)).toHaveLength(1);
+        expect(CONFIDENTIAL_SESSION).toMatch(/never skip this check/);
+        renderDoc("add-gait-sign-in");
+        const callout = within(section("Status and activity reporting")).getByRole("complementary", { name: "Status needs Gait's session time limits" });
+        expect(callout).toHaveTextContent(/gait-sdk 0\.6\.0, status and activity work only while Gait's session time limits apply/);
+        expect(callout).toHaveTextContent(/fails closed/);
+        expect(callout).toHaveTextContent(/Never skip the live check/);
+    });
+
+    test("names the Origin header among the refused browser headers, and staff always need the code", () => {
+        renderDoc("add-gait-sign-in");
+        expect(section("Sign in through the app's server")).toHaveTextContent(/Cookie, Authorization or Origin header/);
+        expect(section("Register the app's sign-in")).toHaveTextContent(/Staff and superuser accounts always need the code/);
+    });
+
+    test("refresh replay ends that one session, not every session", () => {
+        renderDoc("add-gait-sign-in");
+        expect(section("Stay signed in, and sign out")).toHaveTextContent(/ends that session/);
+        expect(section("Stay signed in, and sign out")).toHaveTextContent(/their other sessions are not affected/);
+    });
 });

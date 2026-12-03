@@ -8,6 +8,7 @@ import { ENVIRONMENT_LABELS } from "../../hooks/useConsoleScope";
 import { formatDateTime } from "../../utils/formatDate";
 import { DeleteUnusedDialog, IssueKeyDialog, RenameDialog, RetireDialog, RevokeKeyDialog, StatusDialog } from "./ApplicationDialogs";
 import { APPLICATION_STATUS_LABELS, CREDENTIAL_STATUS_LABELS } from "./applicationStatus";
+import { LEGACY_PURPOSE_HINT, PURPOSE_LABELS, purposeLabel } from "../../../utils/credentialPurpose";
 import { ChecksCard, checksSummary } from "./ChecksCard";
 import {
     useApplication,
@@ -46,6 +47,19 @@ function ActivityCard({ activity }) {
     return <Card title="Activity">{body}</Card>;
 }
 
+/** A key's purpose; a pre-purpose (`legacy_any`) key asks to be rotated to a single purpose. */
+function CredentialPurpose({ purpose }) {
+    if (purpose === "legacy_any") {
+        return (
+            <span>
+                {PURPOSE_LABELS.legacy_any}
+                <span className="gc-cell-sub">{LEGACY_PURPOSE_HINT}</span>
+            </span>
+        );
+    }
+    return purposeLabel(purpose) || <span className="gc-muted">Unknown</span>;
+}
+
 function KeysCard({ application, credentials, canManage, onIssue, onRevoke }) {
     if (!canManage) {
         return (
@@ -64,6 +78,10 @@ function KeysCard({ application, credentials, canManage, onIssue, onRevoke }) {
     if (credentials.isLoading) body = <LoadingState label="Loading keys…" />;
     else if (credentials.isError) body = <ErrorState error={credentials.error} onRetry={credentials.refetch} />;
     else {
+        // Gait reports each key's purpose once it supports purposes; before that
+        // the list has no `purpose`, and the column stays hidden.
+        const showPurpose = (credentials.data || []).some((credential) => typeof credential.purpose === "string");
+        const purposeColumn = { key: "purpose", header: "Purpose", render: (c) => <CredentialPurpose purpose={c.purpose} /> };
         body = (
             <DataTable
                 caption="Connection keys"
@@ -72,6 +90,7 @@ function KeysCard({ application, credentials, canManage, onIssue, onRevoke }) {
                 emptyTitle="No keys yet. Issue one and put it in your application's backend settings."
                 columns={[
                     { key: "label", header: "Label", render: (c) => c.label || <span className="gc-muted">Unlabelled</span> },
+                    ...(showPurpose ? [purposeColumn] : []),
                     { key: "status", header: "Status", render: (c) => <Badge value={c.status} label={CREDENTIAL_STATUS_LABELS[c.status]} /> },
                     {
                         key: "created",
@@ -249,7 +268,7 @@ export function ApplicationDetailPage() {
                 <IssueKeyDialog
                     organizationSlug={orgSlug}
                     application={app}
-                    issue={(label) => issueCredential(orgSlug, applicationId, label)}
+                    issue={(label, purpose) => issueCredential(orgSlug, applicationId, label, purpose)}
                     onIssued={() => queryClient.invalidateQueries({ queryKey: consoleKeys.credentials(orgSlug, applicationId) })}
                     onClose={closeDialog}
                 />

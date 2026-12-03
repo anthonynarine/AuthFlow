@@ -217,3 +217,9 @@
 .gc-monitoring-details summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
 .gc-local-warning { margin: 8px 0; padding: 14px 16px; border: 1px solid var(--color-danger-border, var(--color-border-strong)); border-radius: var(--radius-md); }
 .gc-local-warning p { margin: 0 0 8px; line-height: 1.6; }
+
+/* The key-purpose choice in the Issue key dialog. */
+.gc-purpose { margin: 0; padding: 12px 14px; border: 1px solid var(--color-border-strong); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
+.gc-purpose legend { font-weight: 600; font-size: 0.875rem; padding: 0 4px; }
+.gc-purpose-option { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; cursor: pointer; }
+.gc-purpose-option input { flex-shrink: 0; margin-top: 4px; accent-color: #4e3ca5; }

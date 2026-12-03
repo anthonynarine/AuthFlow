@@ -1,11 +1,16 @@
 import { useCallback, useState } from "react";
 import { authAxios } from "../interceptors/axios";
+import { MissingCredentialPurposeError, isIssuablePurpose } from "../utils/credentialPurpose";
 
 /**
  * UI2 Founder Onboarding — issuing a Connection Key (ApplicationCredential).
  *
  * POST /organizations/<organization_slug>/applications/<application_id>/credentials/
- *   -> { credential_id, raw_secret, created_at }
+ *   { purpose: "sign_in" | "signals" }
+ *   -> { credential_id, raw_secret, created_at, purpose }
+ *
+ * `purpose` is required (a Gait with key purposes answers 400 without it; an
+ * older Gait ignores it). Without a valid purpose this hook sends nothing.
  *
  * Verified read-only against applications/{views,serializers}.py on the
  * ONB2 backend branch: the response contains the raw secret exactly once,
@@ -23,21 +28,30 @@ import { authAxios } from "../interceptors/axios";
  * doesn't work around it.
  */
 export function useApplicationCredential(organizationSlug, applicationId) {
-  const [credential, setCredential] = useState(null); // { credentialId, rawSecret, createdAt } | null
+  const [credential, setCredential] = useState(null); // { credentialId, rawSecret, createdAt, purpose } | null
   const [isIssuing, setIsIssuing] = useState(false);
   const [error, setError] = useState(null);
 
-  const issueCredential = useCallback(async () => {
+  const issueCredential = useCallback(async (purpose) => {
     if (!organizationSlug || !applicationId) {
       return null;
+    }
+    if (!isIssuablePurpose(purpose)) {
+      throw new MissingCredentialPurposeError();
     }
     setIsIssuing(true);
     setError(null);
     try {
       const { data } = await authAxios.post(
-        `/organizations/${organizationSlug}/applications/${applicationId}/credentials/`
+        `/organizations/${organizationSlug}/applications/${applicationId}/credentials/`,
+        { purpose }
       );
-      const issued = { credentialId: data.credential_id, rawSecret: data.raw_secret, createdAt: data.created_at };
+      const issued = {
+        credentialId: data.credential_id,
+        rawSecret: data.raw_secret,
+        createdAt: data.created_at,
+        purpose: data.purpose,
+      };
       setCredential(issued);
       return issued;
     } catch (requestError) {

@@ -1,5 +1,5 @@
 import React from "react";
-import { CodeBlock, DocLink, DocSection, DocTable } from "../components/DocPrimitives";
+import { CodeBlock, DocLink, DocSection, DocTable, StatusBadge } from "../components/DocPrimitives";
 
 // Placeholder only. Never replace it with anything that looks like a real key.
 const ENV_EXAMPLE = `# .env for lumen-api (production), kept out of source control
@@ -48,7 +48,11 @@ export default function ApplicationsAndConnectionKeys() {
                     </li>
                     <li>An application can have more than one active key at a time. That's what makes rotation safe.</li>
                     <li>
-                        The key list shows each key's label, status, who created it and when, and when it was{" "}
+                        Each key has a <strong>purpose</strong>, chosen when it's issued. See{" "}
+                        <DocLink to="applications-and-connection-keys#key-purpose">Key purpose</DocLink>.
+                    </li>
+                    <li>
+                        The key list shows each key's label, purpose, status, who created it and when, and when it was{" "}
                         <strong>last used</strong>.
                     </li>
                 </ul>
@@ -60,9 +64,33 @@ export default function ApplicationsAndConnectionKeys() {
                 </p>
             </DocSection>
 
+            <DocSection id="key-purpose" title="Key purpose">
+                <p>
+                    <StatusBadge feature="keyPurposes" /> When you issue a key, the console asks what it's for. Choose one:
+                </p>
+                <ul>
+                    <li>
+                        <strong>Sign-in key</strong>: your server signs users in through Gait.
+                    </li>
+                    <li>
+                        <strong>Signals key</strong>: your app reports security checks.
+                    </li>
+                </ul>
+                <p>
+                    A key does only the job it was issued for. If one piece of software does both, give it one key of each
+                    kind. Keep a sign-in key on your server only, never in CI or a browser; a signals key is the one to put
+                    in CI.
+                </p>
+                <p>
+                    Keys issued before purposes existed show as <strong>Any (legacy)</strong>. They keep working; replace
+                    each one with a key of a single purpose (<DocLink to="rotate-a-connection-key">Rotate a connection key</DocLink>),
+                    then revoke it.
+                </p>
+            </DocSection>
+
             <DocSection id="rotating-keys" title="Rotating keys">
                 <ol>
-                    <li>Issue a new key with a clear label.</li>
+                    <li>Issue a new key with a clear label and the same purpose as the old one.</li>
                     <li>Deploy it to the application.</li>
                     <li>
                         In the key list, wait until the new key shows a recent <strong>Last used</strong> time and the

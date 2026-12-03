@@ -22,6 +22,12 @@ function chooseDjango() {
   fireEvent.click(screen.getByRole("button", { name: "Django" }));
 }
 
+// GAIT-41: every key names its purpose; choose one, then generate.
+function generateKey(purposeLabel = /^Sign-in key/) {
+  fireEvent.click(screen.getByRole("radio", { name: purposeLabel }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+}
+
 describe("AppSetupFlow — framework selection", () => {
   test("Django and FastAPI are offered; framework is a UI-only choice never sent anywhere", () => {
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
@@ -84,10 +90,10 @@ describe("AppSetupFlow — Connection Key issuance", () => {
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
     chooseDjango();
 
-    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    generateKey();
 
     expect(await screen.findByText(RAW_SECRET)).toBeInTheDocument();
-    expect(authAxios.post).toHaveBeenCalledWith("/organizations/acme/applications/app-1/credentials/");
+    expect(authAxios.post).toHaveBeenCalledWith("/organizations/acme/applications/app-1/credentials/", { purpose: "sign_in" });
     expect(screen.getByText("Save this key now.")).toBeInTheDocument();
     expect(screen.getByText("Gait will not show it again.")).toBeInTheDocument();
   });
@@ -101,7 +107,7 @@ describe("AppSetupFlow — Connection Key issuance", () => {
 
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
     chooseDjango();
-    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    generateKey();
     await screen.findByText(RAW_SECRET);
 
     expect(lsSpy).not.toHaveBeenCalled();
@@ -116,7 +122,7 @@ describe("AppSetupFlow — Connection Key issuance", () => {
     });
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
     chooseDjango();
-    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    generateKey();
     await screen.findByText(RAW_SECRET);
 
     // The secret shows exactly once, inside the dedicated secret box — not
@@ -132,7 +138,7 @@ describe("AppSetupFlow — Connection Key issuance", () => {
     const onDone = jest.fn();
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={onDone} />);
     chooseDjango();
-    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    generateKey();
     await screen.findByText(RAW_SECRET);
 
     const continueButton = screen.getByRole("button", { name: "Continue" });
@@ -153,7 +159,7 @@ describe("AppSetupFlow — Connection Key issuance", () => {
 
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
     chooseDjango();
-    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    generateKey();
     await screen.findByText(RAW_SECRET);
 
     fireEvent.click(screen.getByRole("button", { name: "Copy key" }));
@@ -166,7 +172,7 @@ describe("AppSetupFlow — Connection Key issuance", () => {
     });
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
     chooseDjango();
-    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    generateKey();
     await screen.findByText(RAW_SECRET);
 
     expect(document.body.textContent).toContain(
@@ -193,7 +199,7 @@ describe("AppSetupFlow — Connection Key issuance", () => {
     authAxios.post.mockRejectedValueOnce({ response: { status: 403 } });
     render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
     chooseDjango();
-    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    generateKey();
 
     expect(
       await screen.findByText("You don't have permission to generate a Connection Key for this App.")
@@ -207,7 +213,7 @@ test("issued onboarding key keeps framework setup visible and uses manual copy w
   authAxios.post.mockResolvedValueOnce({ data: { raw_secret: RAW_SECRET, credential_id: "cred-fallback" } });
   render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
   chooseDjango();
-  fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+  generateKey();
   await screen.findByText(RAW_SECRET);
   fireEvent.click(screen.getByRole("button", { name: "Copy key" }));
   await screen.findByText("Clipboard unavailable. The key is selected: copy it manually.");
@@ -217,4 +223,46 @@ test("issued onboarding key keeps framework setup visible and uses manual copy w
   expect(screen.getByText(/EXPECTED_ENVIRONMENT = "production"/)).toHaveTextContent('EXPECTED_WORKSPACE = "acme"');
   expect(screen.getByRole("region", { name: "Backend setup" })).not.toHaveTextContent(RAW_SECRET);
   expect(authAxios.post).toHaveBeenCalledTimes(1);
+});
+
+describe("AppSetupFlow — connection key purpose (GAIT-41)", () => {
+  test("both purposes are explained in plain words, with no default", () => {
+    render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
+    chooseDjango();
+    const group = screen.getByRole("group", { name: "What is this key for?" });
+    expect(group).toHaveTextContent(
+      "Sign-in key: your server signs users in through Gait.Signals key: your app reports security checks."
+    );
+    screen.getAllByRole("radio").forEach((radio) => expect(radio).not.toBeChecked());
+  });
+
+  test("denied: with no purpose chosen, nothing is sent and the owner is asked to choose", () => {
+    render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
+    chooseDjango();
+    fireEvent.click(screen.getByRole("button", { name: "Generate Connection Key" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose what this key is for: Sign-in key or Signals key.");
+    expect(authAxios.post).not.toHaveBeenCalled();
+  });
+
+  test("the request body carries exactly the chosen purpose", async () => {
+    authAxios.post.mockResolvedValueOnce({
+      data: { credential_id: "cred-1", raw_secret: RAW_SECRET, created_at: "2026-09-14T00:00:00Z", purpose: "signals" },
+    });
+    render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
+    chooseDjango();
+    generateKey(/^Signals key/);
+    await screen.findByText(RAW_SECRET);
+    expect(authAxios.post).toHaveBeenCalledTimes(1);
+    expect(authAxios.post.mock.calls[0][1]).toEqual({ purpose: "signals" });
+  });
+
+  test("a 400 from Gait is shown with Gait's own text, and no key appears", async () => {
+    authAxios.post.mockRejectedValueOnce({ response: { status: 400, data: { purpose: ["This field is required."] } } });
+    render(<AppSetupFlow organizationSlug="acme" application={APPLICATION} onDone={jest.fn()} />);
+    chooseDjango();
+    generateKey();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Purpose: This field is required.");
+    expect(screen.queryByText(RAW_SECRET)).not.toBeInTheDocument();
+    expect(authAxios.post).toHaveBeenCalledTimes(1);
+  });
 });

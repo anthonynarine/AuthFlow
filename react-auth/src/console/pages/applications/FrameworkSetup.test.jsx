@@ -14,7 +14,11 @@ function setup(issue = jest.fn().mockResolvedValue({ raw_secret: secret })) {
         issue={issue} onIssued={onIssued} onClose={onClose} />);
     return { ...view, issue, onClose, onIssued };
 }
+function choosePurpose() {
+    fireEvent.click(screen.getByRole("radio", { name: /^Sign-in key/ }));
+}
 async function issueKey() {
+    choosePurpose();
     fireEvent.click(screen.getByRole("button", { name: "Issue key" }));
     await screen.findByRole("textbox", { name: "Connection key" });
 }
@@ -49,6 +53,7 @@ test("clipboard rejection selects the key and setup snippet for manual copy", as
 
 test("denied issuance displays no secret or setup", async () => {
     setup(jest.fn().mockRejectedValue({ response: { status: 403 } }));
+    choosePurpose();
     fireEvent.click(screen.getByRole("button", { name: "Issue key" }));
     await screen.findByRole("alert");
     expect(screen.queryByRole("region", { name: "Backend setup" })).not.toBeInTheDocument();
@@ -58,6 +63,7 @@ test("denied issuance displays no secret or setup", async () => {
 test("dismissal before issuance resolves discards result and notification", async () => {
     let resolve;
     const { onClose, onIssued } = setup(jest.fn(() => new Promise((done) => { resolve = done; })));
+    choosePurpose();
     fireEvent.click(screen.getByRole("button", { name: "Issue key" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await act(async () => resolve({ raw_secret: secret }));

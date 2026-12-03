@@ -3,6 +3,14 @@ import { Dialog } from "../../components/ui/Dialog";
 import { Field } from "../../components/ui/Field";
 import { apiErrorMessage, apiFieldErrors } from "../../utils/apiErrors";
 import { formatDateTime } from "../../utils/formatDate";
+import {
+    PURPOSE_OPTIONS,
+    PURPOSE_QUESTION,
+    PURPOSE_REQUIRED_MESSAGE,
+    isIssuablePurpose,
+    issuanceFieldErrorMessage,
+    purposeLabel,
+} from "../../../utils/credentialPurpose";
 
 import { BackendSetupInstructions } from "../../../components/workspace/onboarding/BackendSetupInstructions";
 
@@ -185,6 +193,9 @@ export function RetireDialog({ application, mutation, onClose }) {
  */
 export function IssueKeyDialog({ organizationSlug, application, issue, onIssued, onClose }) {
     const [label, setLabel] = useState("");
+    // No default purpose. The owner chooses; nothing is sent until they do.
+    const [purpose, setPurpose] = useState(null);
+    const [purposeMissing, setPurposeMissing] = useState(false);
     const [frameworkKey, setFrameworkKey] = useState("django");
     const [phase, setPhase] = useState("form");
     const [error, setError] = useState(null);
@@ -207,12 +218,17 @@ export function IssueKeyDialog({ organizationSlug, application, issue, onIssued,
     const onSubmit = async (event) => {
         event.preventDefault();
         if (label.length > LABEL_MAX) return;
+        if (!isIssuablePurpose(purpose)) {
+            setPurposeMissing(true);
+            return;
+        }
         setPhase("issuing");
         setError(null);
         try {
-            const result = await issue(label.trim());
+            const result = await issue(label.trim(), purpose);
             if (!active.current) return;
-            setIssued({ secret: result.raw_secret, label: result.label, createdAt: result.created_at });
+            // Show the purpose only as Gait reports it (an older Gait, without key purposes, returns none).
+            setIssued({ secret: result.raw_secret, label: result.label, createdAt: result.created_at, purpose: result.purpose });
             setPhase("secret");
             onIssued();
         } catch (issueError) {
@@ -239,7 +255,9 @@ export function IssueKeyDialog({ organizationSlug, application, issue, onIssued,
         return (
             <Dialog
                 title="Save this connection key now"
-                description={`${application.name} · ${application.environment}${issued.label ? ` · ${issued.label}` : ""}`}
+                description={`${application.name} · ${application.environment}${
+                    purposeLabel(issued.purpose) ? ` · ${purposeLabel(issued.purpose)} key` : ""
+                }${issued.label ? ` · ${issued.label}` : ""}`}
                 onClose={close}
                 closeOnBackdrop={false}
                 footer={
@@ -290,6 +308,29 @@ export function IssueKeyDialog({ organizationSlug, application, issue, onIssued,
             footer={<Buttons form="gc-issue-key" onCancel={close} confirmLabel="Issue key" pendingLabel="Issuing…" pending={phase === "issuing"} />}
         >
             <form id="gc-issue-key" onSubmit={onSubmit} noValidate className="gc-dialog-body">
+                <fieldset className="gc-purpose" aria-describedby={purposeMissing ? "gc-issue-key-purpose-error" : undefined}>
+                    <legend>{PURPOSE_QUESTION}</legend>
+                    {PURPOSE_OPTIONS.map((option) => (
+                        <label key={option.value} className="gc-purpose-option">
+                            <input
+                                type="radio"
+                                name="purpose"
+                                value={option.value}
+                                checked={purpose === option.value}
+                                onChange={() => {
+                                    setPurpose(option.value);
+                                    setPurposeMissing(false);
+                                }}
+                            />
+                            <span>{option.label}</span>
+                        </label>
+                    ))}
+                    {purposeMissing ? (
+                        <p id="gc-issue-key-purpose-error" className="gc-field-error" role="alert">
+                            {PURPOSE_REQUIRED_MESSAGE}
+                        </p>
+                    ) : null}
+                </fieldset>
                 <Field label="Label (optional)" hint="Where this key will live, so you can tell keys apart later.">
                     <input
                         className="gc-input"
@@ -299,7 +340,11 @@ export function IssueKeyDialog({ organizationSlug, application, issue, onIssued,
                         onChange={(event) => setLabel(event.target.value)}
                     />
                 </Field>
-                <FormError error={error} />
+                {error ? (
+                    <p className="gc-form-error" role="alert">
+                        {issuanceFieldErrorMessage(error) || apiErrorMessage(error)}
+                    </p>
+                ) : null}
             </form>
         </Dialog>
     );

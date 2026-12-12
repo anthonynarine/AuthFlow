@@ -288,3 +288,49 @@ export async function fetchApplicationMonitoring(organizationSlug, applicationId
     });
     return data;
 }
+
+// ---- GAIT-48: per-application sign-in settings (OIDC client, switches) --------
+
+/**
+ * The registration's OIDC client settings (Gait `OidcClientView`):
+ * {client_id, oidc_enabled, registration_status, version, redirect_uris,
+ * post_logout_redirect_uris, password_passthrough_enabled, invite_enabled}.
+ * Owners and Admins only. The operator invite approval is never returned.
+ */
+export async function fetchOidcClient(organizationSlug, applicationId) {
+    const { data } = await authAxios.get(`${app(organizationSlug, applicationId)}/oidc-client/`);
+    return data;
+}
+
+/**
+ * Gait accepts exactly these two lists (0-5 exact URIs each) and needs the
+ * management proof. A change bumps the registration version and signs out
+ * every session of the application; nothing else is ever sent.
+ */
+export async function saveOidcClient(organizationSlug, applicationId, { redirect_uris, post_logout_redirect_uris }) {
+    const { data } = await authAxios.put(`${app(organizationSlug, applicationId)}/oidc-client/`, {
+        redirect_uris,
+        post_logout_redirect_uris,
+    });
+    return data;
+}
+
+function enabledBody(enabled) {
+    if (typeof enabled !== "boolean") throw new TypeError("enabled must be true or false");
+    return { enabled };
+}
+
+/** Body exactly {"enabled": bool}; management proof. Off: the login/mfa pass-through routes answer 403. */
+export async function setPasswordPassthrough(organizationSlug, applicationId, enabled) {
+    const { data } = await authAxios.put(
+        `${app(organizationSlug, applicationId)}/oidc-client/password-passthrough/`,
+        enabledBody(enabled)
+    );
+    return data;
+}
+
+/** Body exactly {"enabled": bool}; management proof. The application's own invite switch (GAIT-42). */
+export async function setInviteEnabled(organizationSlug, applicationId, enabled) {
+    const { data } = await authAxios.put(`${app(organizationSlug, applicationId)}/oidc-client/invites/`, enabledBody(enabled));
+    return data;
+}

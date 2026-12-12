@@ -32,6 +32,11 @@ export const consoleKeys = {
         ...consoleKeys.application(organizationSlug, applicationId),
         "credentials",
     ],
+    // GAIT-48: the registration's OIDC client settings and switches.
+    oidcClient: (organizationSlug, applicationId) => [
+        ...consoleKeys.application(organizationSlug, applicationId),
+        "oidc-client",
+    ],
     applicationMonitoring: (organizationSlug, applicationId, environment) => ["console", organizationSlug, environment, "applications", applicationId, "monitoring"],
     // F3. The list is per environment and filter set; one finding or one
     // piece of evidence is addressed by id.

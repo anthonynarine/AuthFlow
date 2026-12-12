@@ -6,6 +6,7 @@ import { safeReturnTo } from "../../../auth/returnTo";
 import { fetchHostedEnrollment, saveHostedEnrollment } from "../../api/consoleApi";
 import { ENVIRONMENT_LABELS } from "../../hooks/useConsoleScope";
 import { RegistrationActionFeedback } from "./RegistrationActionFeedback";
+import { AudienceIssuerRows } from "./CopyValue";
 
 export const MFA_POLICY_LABELS = { optional: "Optional", required: "Required" };
 export const MAX_LOCAL_ORIGINS = 10;
@@ -55,7 +56,7 @@ function LocalEnrollmentSettings({ data, application, pending, onSave, feedback,
     return <div className="gc-login-registration">
         <section className={`gc-login-status${existing ? " is-verified" : ""}`} aria-label="Local enrollment status">
             <div><span className="gc-login-status-label">Local enrollment</span><p><strong>Enrollment: {ENROLLMENT_LABELS[data.enrollment_status] || data.enrollment_status}</strong></p></div>
-            <dl><div><dt>Local origins</dt><dd>{savedOrigins.length ? savedOrigins.join(", ") : "None saved"}</dd></div><div><dt>Sign-in MFA policy</dt><dd>{MFA_POLICY_LABELS[savedPolicy]}</dd></div></dl>
+            <dl><div><dt>Local origins</dt><dd>{savedOrigins.length ? savedOrigins.join(", ") : "None saved"}</dd></div><div><dt>Sign-in MFA policy</dt><dd>{MFA_POLICY_LABELS[savedPolicy]}</dd></div><AudienceIssuerRows audience={data.audience} issuer={data.issuer} /></dl>
         </section>
         <p className="gc-muted">Local enrollment lets this local application sign people in from your own machine while you develop. It is not proof that you own a domain, and it is separate from security reporting.</p>
         {data.enrollment_status === "revoked" ? <p role="note">This local enrollment was revoked. Gait cannot configure it again; create a new local application instead.</p> : null}

@@ -1,6 +1,6 @@
 import React from "react";
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LoginRegistration } from "./LoginRegistration";
@@ -252,4 +252,19 @@ test("a suspended application cannot be changed", async () => {
     await screen.findByText(/Reactivate this application/);
     expect(origins()).toBeDisabled();
     expect(save()).toBeDisabled();
+});
+
+test("GAIT-48: audience and issuer sit beside the local origins with copy buttons; clipboard failure says so", async () => {
+    fetchHostedEnrollment.mockResolvedValue(active);
+    const writeText = jest.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(view());
+    await screen.findByText("Enrollment: Active");
+    const status = screen.getByRole("region", { name: "Local enrollment status" });
+    expect(status).toHaveTextContent("http://localhost:3000");
+    expect(status).toHaveTextContent("urn:gait:application:dummy-audience");
+    expect(status).toHaveTextContent("https://issuer.example.test");
+    fireEvent.click(within(status).getByRole("button", { name: "Copy issuer" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("https://issuer.example.test"));
+    expect(await within(status).findByText(/Clipboard unavailable/)).toBeInTheDocument();
 });

@@ -223,3 +223,8 @@
 .gc-purpose legend { font-weight: 600; font-size: 0.875rem; padding: 0 4px; }
 .gc-purpose-option { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; cursor: pointer; }
 .gc-purpose-option input { flex-shrink: 0; margin-top: 4px; accent-color: #4e3ca5; }
+
+/* GAIT-48: read-only values with a copy button (audience, issuer, client ID). */
+.gc-copy-value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.gc-copy-value code { overflow-wrap: anywhere; }
+.gc-copy-value [role="status"]:empty { display: none; }

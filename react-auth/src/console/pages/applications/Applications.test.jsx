@@ -16,6 +16,7 @@ import {
     fetchApplications,
     fetchCredentials,
     fetchMyOrganizations,
+    fetchOidcClient,
     fetchPostureOverview,
     issueCredential,
     renameApplication,
@@ -43,6 +44,7 @@ jest.mock("../../api/consoleApi", () => ({
     fetchCredentials: jest.fn(),
     issueCredential: jest.fn(),
     revokeCredential: jest.fn(),
+    fetchOidcClient: jest.fn(),
 }));
 
 // Obviously fake, test-only value -- never shaped like a real key.
@@ -106,6 +108,10 @@ beforeEach(() => {
     );
     fetchCredentials.mockResolvedValue(KEYS);
     fetchApplicationChecks.mockResolvedValue({ checks: [], last_run_at: null, reported_checks: 0, total_checks: 21 });
+    fetchOidcClient.mockResolvedValue({
+        client_id: "a1", oidc_enabled: true, registration_status: "active", version: 2, redirect_uris: [],
+        post_logout_redirect_uris: [], password_passthrough_enabled: true, invite_enabled: false,
+    });
 });
 
 describe("F2 application list", () => {
@@ -217,6 +223,20 @@ describe("F2 application detail: role gating", () => {
         }
         expect(screen.getByText("Only Owners and Admins can see and manage connection keys.")).toBeInTheDocument();
         expect(fetchCredentials).not.toHaveBeenCalled();
+    });
+
+    test("GAIT-48: an Owner sees the sign-in settings section", async () => {
+        renderAt("/console/app-one/applications/a1?env=production");
+        expect(await screen.findByRole("button", { name: "Turn off pass-through" })).toBeInTheDocument();
+        expect(fetchOidcClient).toHaveBeenCalledWith("app-one", "a1");
+    });
+
+    test("GAIT-48: a Member gets no sign-in settings request", async () => {
+        asRole("MEMBER");
+        renderAt("/console/app-one/applications/a1?env=production");
+        expect(await screen.findByText("Only Owners and Admins can view and change sign-in settings.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Turn (on|off)/ })).toBeNull();
+        expect(fetchOidcClient).not.toHaveBeenCalled();
     });
 
     test("a suspended application offers reactivate, and can't issue keys", async () => {

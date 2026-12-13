@@ -4,7 +4,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SignInSettings, parseUris } from "./SignInSettings";
-import { fetchOidcClient, saveOidcClient, setInviteEnabled, setPasswordPassthrough } from "../../api/consoleApi";
+import { LoginRegistration } from "./LoginRegistration";
+import {
+    fetchHostedEnrollment, fetchLoginRegistration, fetchOidcClient, saveHostedEnrollment, saveOidcClient, setInviteEnabled,
+    setPasswordPassthrough, verifyLoginRegistration,
+} from "../../api/consoleApi";
 
 jest.mock("../../api/consoleApi");
 
@@ -22,9 +26,9 @@ function CurrentLocation() {
     const location = useLocation();
     return <output aria-label="Current route">{JSON.stringify({ pathname: location.pathname, state: location.state })}</output>;
 }
-function view(values = props) {
+function view(values = props, path = "/console/example/applications/app1?env=production") {
     return (
-        <MemoryRouter initialEntries={["/console/example/applications/app1?env=production"]}>
+        <MemoryRouter initialEntries={[path]}>
             <QueryClientProvider client={client}><SignInSettings {...values} /><CurrentLocation /></QueryClientProvider>
         </MemoryRouter>
     );
@@ -228,4 +232,72 @@ test("the client ID has a copy button", async () => {
     fireEvent.click(await screen.findByRole("button", { name: "Copy client id" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(settings.client_id));
     expect(await screen.findByText("Client ID copied.")).toBeInTheDocument();
+});
+
+test("denial (GAIT48-S-01): the re-proof return path passes the allowlist; anything else is dropped", async () => {
+    saveOidcClient.mockRejectedValue(reauth);
+    render(view(props, "/console/example/applications/app1?env=%3Cscript%3E"));
+    await screen.findByDisplayValue("https://app.example.test/callback");
+    fireEvent.change(postLogoutField(), { target: { value: "https://app.example.test/out" } });
+    fireEvent.click(saveButton());
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save and sign everyone out" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in again and return here" }));
+    expect(JSON.parse(screen.getByLabelText("Current route").textContent)).toEqual({ pathname: "/login", state: null });
+});
+
+test("turning invites off says queued invite emails are not sent", async () => {
+    fetchOidcClient.mockResolvedValue({ ...settings, invite_enabled: true });
+    render(view());
+    fireEvent.click(await screen.findByRole("button", { name: "Turn off invites" }));
+    expect(screen.getByRole("dialog", { name: "Turn off application invites?" })).toHaveTextContent(/queued but not yet sent are not sent/);
+});
+
+describe("QA48-01: other sign-in cards refresh these settings", () => {
+    function both(app) {
+        const values = { ...props, application: app };
+        return (
+            <MemoryRouter initialEntries={["/console/example/applications/app1"]}>
+                <QueryClientProvider client={client}><LoginRegistration {...values} /><SignInSettings {...values} /></QueryClientProvider>
+            </MemoryRouter>
+        );
+    }
+
+    test("verifying ownership refetches Sign-in settings, which then enables its controls", async () => {
+        const pendingRegistration = { status: "pending", version: 1, backend_url: "https://app.example.test", login_origin: "https://app.example.test",
+            audience: null, issuer: "https://issuer.example.test",
+            ownership_challenge: { method: "https-well-known", url: "https://app.example.test/.well-known/gait-domain-verification", content: "dummy-public-challenge", expires_at: "2099-10-15T12:00:00Z" } };
+        fetchLoginRegistration.mockResolvedValue(pendingRegistration);
+        verifyLoginRegistration.mockResolvedValue({ ...pendingRegistration, status: "active" });
+        fetchOidcClient.mockResolvedValueOnce({ ...settings, registration_status: "pending" }).mockResolvedValue(settings);
+        render(both(application));
+        expect(await screen.findByText(/Finish setting up user sign-in first/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Turn on invites" })).toBeDisabled();
+        fireEvent.click(screen.getByRole("button", { name: "2. Verify ownership" }));
+        fireEvent.click(screen.getByRole("button", { name: "Verify ownership with Gait" }));
+        await waitFor(() => expect(verifyLoginRegistration).toHaveBeenCalledWith("example", "app1"));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Turn on invites" })).toBeEnabled());
+        expect(fetchOidcClient).toHaveBeenCalledTimes(2);
+        expect(screen.queryByText(/Finish setting up user sign-in first/)).not.toBeInTheDocument();
+    });
+
+    test("a version-bumping local enrollment save refetches Sign-in settings, so the confirmation names the new version", async () => {
+        const local = { ...application, environment: "local" };
+        const enrollment = { mfa_policy: "optional", application_id: "app1", environment: "local", local_enrollment_available: true,
+            enrollment_status: "active", can_configure: true, can_revoke: true, origins: ["http://localhost:3000"],
+            audience: "urn:gait:application:dummy", version: 4, issuer: "https://issuer.example.test" };
+        fetchHostedEnrollment.mockResolvedValue(enrollment);
+        saveHostedEnrollment.mockResolvedValue({ ...enrollment, origins: ["http://localhost:3001"], version: 5 });
+        fetchOidcClient.mockResolvedValueOnce(settings).mockResolvedValue({ ...settings, version: 5 });
+        render(both(local));
+        await screen.findByDisplayValue("https://app.example.test/callback");
+        fireEvent.change(screen.getByLabelText(/Local origins/), { target: { value: "http://localhost:3001" } });
+        fireEvent.click(screen.getByRole("checkbox", { name: /I understand saving signs out/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Save local enrollment" }));
+        await waitFor(() => expect(fetchOidcClient).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByRole("region", { name: "OIDC redirect URIs" })).toHaveTextContent("Registration version5"));
+        fireEvent.change(postLogoutField(), { target: { value: "https://app.example.test/out" } });
+        await waitFor(() => expect(saveButton()).toBeEnabled());
+        fireEvent.click(saveButton());
+        expect(screen.getByRole("dialog")).toHaveTextContent("from 5 to 6");
+    });
 });

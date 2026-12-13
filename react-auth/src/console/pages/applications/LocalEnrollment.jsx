@@ -7,6 +7,7 @@ import { fetchHostedEnrollment, saveHostedEnrollment } from "../../api/consoleAp
 import { ENVIRONMENT_LABELS } from "../../hooks/useConsoleScope";
 import { RegistrationActionFeedback } from "./RegistrationActionFeedback";
 import { AudienceIssuerRows } from "./CopyValue";
+import { consoleKeys } from "../../api/queryKeys";
 
 export const MFA_POLICY_LABELS = { optional: "Optional", required: "Required" };
 export const MAX_LOCAL_ORIGINS = 10;
@@ -105,7 +106,11 @@ export function LocalEnrollment({ organizationSlug, application, canManage, rend
     const query = useQuery({ queryKey: key, queryFn: () => fetchHostedEnrollment(organizationSlug, application.id), enabled: canManage, retry: false });
     const mutation = useMutation({
         mutationFn: (values) => saveHostedEnrollment(organizationSlug, application.id, values),
-        onSuccess: (data) => { queryClient.setQueryData(key, data); },
+        onSuccess: (data) => {
+            queryClient.setQueryData(key, data);
+            // GAIT-48 (QA48-01): status and version changed; Sign-in settings reads both.
+            queryClient.invalidateQueries({ queryKey: consoleKeys.oidcClient(organizationSlug, application.id), exact: true });
+        },
     });
     const title = "Set up user sign-in";
     const subtitle = `${application.name} · Application environment: ${ENVIRONMENT_LABELS[application.environment] || application.environment}`;

@@ -10,6 +10,7 @@ import { HostingChoices, OwnershipProofSetup, frontendOriginFeedback } from "./O
 import { ENVIRONMENT_LABELS } from "../../hooks/useConsoleScope";
 import { LocalEnrollment, MFA_POLICY_LABELS } from "./LocalEnrollment";
 import { AudienceIssuerRows } from "./CopyValue";
+import { consoleKeys } from "../../api/queryKeys";
 
 function SettingsDisclosure({ title, children, className = "", feedback }) {
     const [expanded, setExpanded] = useState(false);
@@ -124,7 +125,11 @@ function PublicLoginRegistration({ organizationSlug, application, canManage }) {
     const key = ["console", organizationSlug, "all", "applications", application.id, "login-registration"];
     const query = useQuery({ queryKey: key, queryFn: () => fetchLoginRegistration(organizationSlug, application.id), enabled: canManage, retry: false });
     const mutation = useMutation({ mutationFn: ({ action, values }) => action === "save" ? saveLoginRegistration(organizationSlug, application.id, values) : action === "challenge" ? challengeLoginRegistration(organizationSlug, application.id) : action === "verify" ? verifyLoginRegistration(organizationSlug, application.id) : revokeLoginRegistration(organizationSlug, application.id),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: key, exact: true }) });
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: key, exact: true });
+            // GAIT-48 (QA48-01): status and version changed; Sign-in settings reads both.
+            queryClient.invalidateQueries({ queryKey: consoleKeys.oidcClient(organizationSlug, application.id), exact: true });
+        } });
     const feedback = Object.fromEntries(["save", "challenge", "verify", "revoke"].map((action) => [action, mutation.variables?.action === action ? { status: mutation.status, error: mutation.error } : { status: "idle" }]));
     let body;
     if (!canManage) body = <p>Only Owners and Admins can view and manage human-login registration.</p>;

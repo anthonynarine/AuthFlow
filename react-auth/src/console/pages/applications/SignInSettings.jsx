@@ -171,7 +171,7 @@ const SWITCHES = {
             },
             off: {
                 title: "Turn off application invites?",
-                body: "Gait stops accepting invite requests from this application's server.",
+                body: "Gait stops accepting invite requests from this application's server, and invite emails it has queued but not yet sent are not sent.",
                 button: "Turn off invites",
             },
         },

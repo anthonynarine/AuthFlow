@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { authAxios } from "../interceptors/axios";
+import { getSecurityTruthEnvironment } from "../components/security/securityLabels";
 
 const DEFAULT_FILTERS = { domain: "", status: "", control_type: "" };
 
-function buildParams(filters) {
+/**
+ * QA46-04: a control's status belongs to one environment, so Gait refuses
+ * `status` without `environment` (400 INVALID_QUERY, GAIT46-03). The status
+ * filter therefore always names the environment this app reads
+ * (getSecurityTruthEnvironment, as posture and domains do). Without a status
+ * filter nothing changes: no environment is sent.
+ */
+export function buildParams(filters) {
   const params = {};
   Object.entries(filters).forEach(([key, value]) => {
     if (value) {
       params[key] = value;
     }
   });
+  if (params.status && !params.environment) {
+    params.environment = getSecurityTruthEnvironment();
+  }
   return params;
 }
 

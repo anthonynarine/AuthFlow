@@ -22,6 +22,7 @@ import {
 } from "./useApplications";
 import "./Applications.css";
 import { LoginRegistration } from "./LoginRegistration";
+import { SignInSettings } from "./SignInSettings";
 import { ApplicationMonitoringCard } from "./ApplicationMonitoringCard";
 import { GuidedSetup } from "./GuidedSetup";
 
@@ -236,6 +237,7 @@ export function ApplicationDetailPage() {
 
             <GuidedSetup key={`${orgSlug}/${applicationId}/${app.environment}`} organizationSlug={orgSlug} application={app} canManage={canManage} activity={activity} credentials={credentials} />
             <LoginRegistration key={`${orgSlug}/${applicationId}/${app.environment}/${canManage}`} organizationSlug={orgSlug} application={app} canManage={canManage} />
+            <SignInSettings key={`${orgSlug}/${applicationId}/${canManage}`} organizationSlug={orgSlug} application={app} canManage={canManage} />
             <div className="gc-app-grid">
                 <ActivityCard activity={activity} />
                 <Card title="Details">

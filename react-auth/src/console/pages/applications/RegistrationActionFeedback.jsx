@@ -7,6 +7,10 @@ const COPY = {
     verify: ["Gait is checking ownership…", "Ownership check completed. The registration status above is Gait’s current result."],
     local: ["Saving local enrollment…", "Local enrollment saved. Everyone signed in through this application must sign in again."],
     revoke: ["Revoking login registration…", "Login registration revoked."],
+    // GAIT-48: sign-in settings.
+    oidc: ["Saving redirect URIs…", "Redirect URIs saved. Gait shows the values it now holds."],
+    passthrough: ["Changing password pass-through…", "Password pass-through changed. Gait shows the setting it now holds."],
+    invites: ["Changing application invites…", "Application invites changed. Gait shows the setting it now holds."],
 };
 
 /** Gait's refusal for a missing or stale fresh sign-in (applications/management_proof.py). */
@@ -24,6 +28,7 @@ const KNOWN_REFUSALS = {
     "Local application required.": "Gait refused this action: local enrollment is only for an application whose environment is Local. No change is confirmed.",
     "Revoked local enrollment cannot be configured.": "Gait refused this action: this local enrollment was revoked and cannot be configured again. Create a new local application. No change is confirmed.",
     "Existing public registration cannot become local enrollment.": "Gait refused this action: this application already has a public registration. No change is confirmed.",
+    "Active login registration required.": "Gait refused this action: user sign-in for this application must be set up and active first. No change is confirmed.",
 };
 
 // Gait's fixed 400 texts for the sign-in registration and local enrollment
@@ -42,6 +47,12 @@ export const KNOWN_INPUT_REFUSALS = new Set([
     "Invalid local origins.",
     "Invalid local enrollment input.",
     "Invalid MFA policy.",
+    // GAIT-48: OIDC client settings and switches (applications/oidc_client.py, client_settings_views.py).
+    "Send a list of at most 5 distinct URIs.",
+    "Use exact URIs with a path on this application's registered origin.",
+    "Send exactly redirect_uris and post_logout_redirect_uris.",
+    "Send exactly {\"enabled\": true|false}.",
+    "Send true or false.",
 ]);
 export const INPUT_REFUSAL = "Gait refused these values. Check them and try again. No change is confirmed.";
 
@@ -52,6 +63,20 @@ function inputRefusalTexts(data) {
     if (!data || typeof data !== "object") return [];
     return Object.entries(data).filter(([key]) => key !== "code").flatMap(([, value]) =>
         typeof value === "string" ? [value] : Array.isArray(value) ? value.filter((item) => typeof item === "string") : []);
+}
+
+/**
+ * GAIT-48: Gait's per-field 400 ({field: ["..."]}) for the named fields only,
+ * each as its known text or INPUT_REFUSAL. Empty unless the error is a 400
+ * that names at least one of `fields`.
+ */
+export function fieldRefusals(error, fields) {
+    const data = error?.response?.status === 400 ? error.response.data : null;
+    if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+    return Object.fromEntries(fields.filter((field) => field in data).map((field) => {
+        const texts = inputRefusalTexts({ [field]: data[field] });
+        return [field, texts.length && texts.every((text) => KNOWN_INPUT_REFUSALS.has(text)) ? [...new Set(texts)].join(" ") : INPUT_REFUSAL];
+    }));
 }
 
 export function inputRefusalMessage(data) {

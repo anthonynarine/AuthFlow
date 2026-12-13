@@ -9,6 +9,8 @@ import { fetchLoginRegistration, saveLoginRegistration, challengeLoginRegistrati
 import { HostingChoices, OwnershipProofSetup, frontendOriginFeedback } from "./OwnershipProofSetup";
 import { ENVIRONMENT_LABELS } from "../../hooks/useConsoleScope";
 import { LocalEnrollment, MFA_POLICY_LABELS } from "./LocalEnrollment";
+import { AudienceIssuerRows } from "./CopyValue";
+import { consoleKeys } from "../../api/queryKeys";
 
 function SettingsDisclosure({ title, children, className = "", feedback }) {
     const [expanded, setExpanded] = useState(false);
@@ -80,7 +82,7 @@ function RegistrationSettings({ application, data, pending, onSave, onChallenge,
     return <div className="gc-login-registration">
         <section className={`gc-login-status${editingActive ? " is-verified" : ""}`} aria-label="Login registration status">
             <div><span className="gc-login-status-label">{editingActive ? "✓ Ownership verified" : "Set up human sign-in"}</span><p><strong>Registration: {data.status || "unconfigured"}</strong></p></div>
-            <dl><div><dt>Frontend origin</dt><dd>{data.login_origin || "Not configured"}</dd></div><div><dt>Application environment</dt><dd>{ENVIRONMENT_LABELS[application.environment] || application.environment}</dd></div></dl>
+            <dl><div><dt>Frontend origin</dt><dd>{data.login_origin || "Not configured"}</dd></div><div><dt>Application environment</dt><dd>{ENVIRONMENT_LABELS[application.environment] || application.environment}</dd></div><AudienceIssuerRows audience={data.audience} issuer={data.issuer} /></dl>
         </section>
         <p className="gc-muted">This guide sets up human sign-in separately from security reporting and connection keys.</p>
         <dl className="gc-login-readiness" aria-label="Sign-in setup status"><div><dt>Application registered</dt><dd>{application.id ? "Yes" : "Not confirmed"}</dd></div><div><dt>Ownership verified</dt><dd>{editingActive ? "Yes" : "Not yet"}</dd></div><div><dt>Login testing</dt><dd>Not tested</dd></div></dl>
@@ -123,7 +125,11 @@ function PublicLoginRegistration({ organizationSlug, application, canManage }) {
     const key = ["console", organizationSlug, "all", "applications", application.id, "login-registration"];
     const query = useQuery({ queryKey: key, queryFn: () => fetchLoginRegistration(organizationSlug, application.id), enabled: canManage, retry: false });
     const mutation = useMutation({ mutationFn: ({ action, values }) => action === "save" ? saveLoginRegistration(organizationSlug, application.id, values) : action === "challenge" ? challengeLoginRegistration(organizationSlug, application.id) : action === "verify" ? verifyLoginRegistration(organizationSlug, application.id) : revokeLoginRegistration(organizationSlug, application.id),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: key, exact: true }) });
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: key, exact: true });
+            // GAIT-48 (QA48-01): status and version changed; Sign-in settings reads both.
+            queryClient.invalidateQueries({ queryKey: consoleKeys.oidcClient(organizationSlug, application.id), exact: true });
+        } });
     const feedback = Object.fromEntries(["save", "challenge", "verify", "revoke"].map((action) => [action, mutation.variables?.action === action ? { status: mutation.status, error: mutation.error } : { status: "idle" }]));
     let body;
     if (!canManage) body = <p>Only Owners and Admins can view and manage human-login registration.</p>;

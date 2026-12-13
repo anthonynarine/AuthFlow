@@ -1,6 +1,6 @@
 import React from "react";
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LoginRegistration } from "./LoginRegistration";
@@ -329,4 +329,28 @@ test("completed step cues come only from current server registration state", asy
  rerender(view());
  await waitFor(() => expect(screen.getByRole("button", { name: "2. Verify ownership" })).toHaveAccessibleDescription(/Completed according to/));
  expect(screen.getByRole("button", { name: "3. Connect backend" })).not.toHaveAttribute("aria-describedby");
+});
+test("GAIT-48: audience and issuer sit beside the frontend origin, read-only, each with its own copy button", async () => {
+ const writeText = jest.fn().mockResolvedValue();
+ Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+ fetchLoginRegistration.mockResolvedValue({ ...pending, status: "active", ownership_challenge: null });
+ await setup(false);
+ const status = screen.getByRole("region", { name: "Login registration status" });
+ expect(status).toHaveTextContent("https://app.example.test");
+ expect(status).toHaveTextContent(pending.audience);
+ expect(status).toHaveTextContent(pending.issuer);
+ expect(within(status).queryByRole("textbox")).toBeNull();
+ fireEvent.click(within(status).getByRole("button", { name: "Copy audience" }));
+ await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(pending.audience));
+ expect(await within(status).findByText("Audience copied.")).toBeInTheDocument();
+ fireEvent.click(within(status).getByRole("button", { name: "Copy issuer" }));
+ await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(pending.issuer));
+});
+test("GAIT-48: without an audience from Gait there is nothing to copy", async () => {
+ fetchLoginRegistration.mockResolvedValue({ status: "unconfigured", audience: null, issuer: pending.issuer });
+ await setup(false);
+ const status = screen.getByRole("region", { name: "Login registration status" });
+ expect(status).toHaveTextContent("Assigned by Gait after registration");
+ expect(within(status).queryByRole("button", { name: "Copy audience" })).not.toBeInTheDocument();
+ expect(within(status).getByRole("button", { name: "Copy issuer" })).toBeInTheDocument();
 });
